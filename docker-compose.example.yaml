@@ -1,0 +1,46 @@
+services:
+  clipton:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:16688:6688"
+    networks:
+      - clipton
+    environment:
+      APP_NAME: Clipton
+      APP_ENV: production
+      APP_KEY: ${APP_KEY:?Set APP_KEY}
+      APP_DEBUG: false
+      APP_URL: ${APP_URL:-http://127.0.0.1:16688}
+      APP_LOCALE: en
+      YOUTUBE_UPLOADS_ENABLED: ${YOUTUBE_UPLOADS_ENABLED:-false}
+      QUEUE_CONNECTION: database
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: clipton_database
+      DB_USERNAME: clipton_user
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      SESSION_ENCRYPT: true
+    volumes:
+      - clipton-data:/srv/www/storage/app
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    networks:
+      - clipton
+    environment:
+      POSTGRES_DB: clipton_database
+      POSTGRES_USER: clipton_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+networks:
+  clipton:
+    driver: bridge
+
+volumes:
+  clipton-data:
+  postgres-data:

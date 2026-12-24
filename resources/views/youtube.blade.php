@@ -1,0 +1,43 @@
+@php($owner = auth()->user())
+<div class="panel" id="youtube">
+    <small>Publishing</small>
+    <h2>YouTube</h2>
+    @unless(config('services.youtube.uploads'))
+        <p role="status">Read-only mode · YouTube uploads are disabled on this server.</p>
+    @endunless
+    @if($owner->youtube)
+        <p>Connected to <a href="https://www.youtube.com/channel/{{ $owner->channel_stats['id'] }}">{{ $owner->channel_stats['title'] }}</a></p>
+        <form action="/youtube/disconnect" method="post">
+            @csrf
+            <button class="quiet">Disconnect and stop scheduling</button>
+        </form>
+    @endif
+    <details @if(!$owner->youtube) open @endif>
+        <summary>{{ $owner->youtube ? 'Reconnect' : 'Connect a channel' }}</summary>
+        <form method="post" action="/youtube/connect">
+            @csrf
+            <p>Enable YouTube Data API v3 and register this callback for a Google web application.</p>
+            <label>Callback URL<input readonly value="{{ config('app.url') }}/youtube/callback"></label>
+            <label>Client ID<input name="client_id" required></label>
+            <label>Client secret<input name="client_secret" type="password" autocomplete="new-password" required></label>
+            <button>Connect with Google</button>
+        </form>
+    </details>
+    <form method="post" action="/settings/youtube">
+        @csrf @method('PUT')
+        <label>Daily times · {{ $owner->timezone }}<input required name="upload_times" value="{{ old('upload_times', $owner->upload_times) }}"></label>
+        <p>Separate times with commas. One approved clip per slot, oldest first. Missed slots stay open for 15 minutes.</p>
+        <label>Visibility<select name="visibility">
+            @foreach(['private', 'unlisted', 'public'] as $value)
+                <option value="{{ $value }}" @selected($owner->visibility === $value)>{{ ucfirst($value) }}</option>
+            @endforeach
+        </select></label>
+        <label>Audience<select name="made_for_kids">
+            <option value="0" @selected(!$owner->made_for_kids)>Not made for kids</option>
+            <option value="1" @selected($owner->made_for_kids)>Made for kids</option>
+        </select></label>
+        <label>Default description<textarea name="description" rows="4" maxlength="5000">{{ $owner->description }}</textarea></label>
+        <label><input type="checkbox" name="auto_publish" value="1" @checked($owner->auto_publish) @disabled(!$owner->youtube || !config('services.youtube.uploads'))> Automatically upload approved clips</label>
+        <button>Save publishing settings</button>
+    </form>
+</div>

@@ -1,0 +1,82 @@
+@extends('layouts.app')
+@section('title', 'Streams')
+@section('content')
+<small>Sources</small>
+<h1>Streams</h1>
+<p>@include('twitch-status') · <a href="/settings">Settings</a></p>
+<details id="import" @if($errors->any()) open @endif>
+<summary>Import a local recording</summary>
+<form class="import" method="post" enctype="multipart/form-data" action="/streams">
+    @csrf
+    <h2>Import recording</h2>
+    <label>MP4, MOV, MKV or WebM · Up to 16 GB and 24 hours
+        <input type="file" name="recording" accept=".mp4,.mov,.mkv,.webm" required>
+    </label>
+    <div class="options">
+        <label>Clip length (s)<input type="number" name="length" min="5" max="180" value="{{ old('length', 20) }}" required></label>
+        <label>Max clips<input type="number" name="limit" min="1" max="20" value="{{ old('limit', 10) }}" required></label>
+        <label>Min spacing (s)<input type="number" name="spacing" min="0" max="3600" value="{{ old('spacing', 90) }}" required></label>
+    </div>
+    <p>Originals are removed seven days after processing. Clips stay until you delete the recording here.</p>
+    <button>Find highlights</button>
+</form>
+</details>
+<div id="library">
+    <h2>Recordings</h2>
+    @forelse($streams as $stream)
+        <article>
+            <strong>{{ $stream->name }}</strong>
+            <p>{{ $stream->duration ? gmdate('H:i:s', $stream->duration).' · ' : '' }}{{ $stream->clips->count() }} clips</p>
+            @if($stream->ai_requests)<p>{{ $stream->ai_requests }} AI requests</p>@endif
+            @if($stream->ai_failed)<p>AI analysis stopped. Remaining moments use local detection. Check your model, API access and usage limits.</p>@endif
+            @if($stream->status === 'failed')
+                <p role="alert">Processing failed. Check the file format and available disk space.</p>
+                <form method="post" action="/streams/{{ $stream->id }}/retry">@csrf<button>Retry processing</button></form>
+            @elseif($stream->status === 'complete')
+                <small>Complete</small>
+                <p>{{ $stream->expires_at ? 'Original expires '.$stream->expires_at->timezone(auth()->user()->timezone ?? 'UTC')->format('M j, Y H:i') : 'Original removed' }}</p>
+                @if($stream->clips->isEmpty())<p>No distinct audio or visual changes detected.</p>@endif
+            @else
+                <small data-processing>{{ ucfirst($stream->status) }}…</small>
+            @endif
+            <div class="clips">
+                @foreach($stream->clips as $clip)
+                    <div>
+                        <video controls playsinline preload="none" src="/clips/{{ $clip->id }}"></video>
+                        <p>{{ gmdate('H:i:s', $clip->start) }} · {{ $clip->signal }}</p>
+                        @if($clip->score)<p>{{ $clip->score }}/5 · {{ $clip->reason }}</p>@endif
+                    </div>
+                @endforeach
+            </div>
+            @if(in_array($stream->status, ['complete', 'failed']))
+                <form action="/streams/{{ $stream->id }}" method="post" onsubmit="return confirm('Delete this recording and all its clips?')">
+                    @csrf @method('DELETE')
+                    <button class="quiet">Delete recording and clips</button>
+                </form>
+            @endif
+        </article>
+    @empty
+        <p>No recordings yet. New broadcasts will appear here.</p>
+    @endforelse
+    @if($streams->previousPageUrl())<a href="{{ $streams->previousPageUrl() }}">Newer</a>@endif
+    @if($streams->nextPageUrl())<a href="{{ $streams->nextPageUrl() }}">Older</a>@endif
+</div>
+<script>
+    if (location.hash === '#import') document.querySelector('#import').open = true;
+    const library = document.querySelector('#library');
+    async function refresh() {
+        if (!library.querySelector('[data-processing]')) return;
+        try {
+            if (![...library.querySelectorAll('video')].some(video => !video.paused)) {
+                const response = await fetch(location.href);
+                const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+                const updated = page.querySelector('#library');
+                if (updated && library.innerHTML !== updated.innerHTML) library.innerHTML = updated.innerHTML;
+            }
+        } finally {
+            setTimeout(refresh, 5000);
+        }
+    }
+    setTimeout(refresh, 5000);
+</script>
+@endsection
