@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.1](https://github.com/bartvantuijn/clipton/compare/v0.1.0...v0.1.1) (2026-12-24)
+
+* Add the Functional Source License and update the roadmap and review screenshots
+* Load private clip thumbnails on demand in Streams and Queue
+* Add general improvements
+
 ## 0.1.0 (2026-12-24)
 
 * Initial Clipton application
