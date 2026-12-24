@@ -14,17 +14,17 @@ See [setup instructions][setup] for how to self-host Clipton with [Docker][docke
 
 ## Stream highlights
 
-Set your Twitch channel once to discover new public broadcasts automatically. Clipton processes recordings locally and presents vertical clips for mobile review. Swipe up to skip, right to approve or left to reject. You can also import a recording from Streams.
+Set your Twitch channel once to discover new public broadcasts automatically. Clipton processes recordings locally and presents vertical clips for mobile review. You can also import a recording from Streams.
 
 Optional OpenAI analysis sends three reduced frames per candidate for titles and ranking. Choose a game profile or let the model select one per moment. See [setup instructions][setup] for privacy and usage limits.
 
-Connect your own YouTube channel to upload approved clips manually or at fixed daily times. Scheduling is off by default. The queue shows the expected upload time for each clip and when your supply runs out. Track views, likes and comments after publication. See the [roadmap][roadmap] for remaining release work.
+Connect your own YouTube channel to upload approved clips manually or at fixed daily times. Scheduling is off by default. The queue shows the expected upload time for each clip and when your supply runs out. Track views, likes and comments after publication. See the [roadmap][roadmap] for planned improvements.
 
 ---
 
 ### License
 
-A license will be selected before public release.
+Clipton is licensed under the _Functional Source License, Version 1.1_. See the [full license][license] for permitted uses and restrictions on competing products and services.
 
 ### Contributing
 
@@ -36,6 +36,18 @@ This project is under active development. Contributions are welcome. Run the che
 
 Screenshots use example data and gameplay from published Rocket League clips.
 
+### Swipe through your highlights
+
+Browse clips full screen on your phone, just like Reels. Swipe **up** to skip a clip and keep it for later, **right** to approve or **left** to reject. Unmute once to keep sound on as you swipe.
+
+<p align="center">
+    <img src="screenshots/review-1.jpg" width="31%" alt="First highlight in the mobile review feed">
+    <img src="screenshots/review-2.jpg" width="31%" alt="Second highlight after swiping up">
+    <img src="screenshots/review-3.jpg" width="31%" alt="Swiping right to approve the second highlight">
+</p>
+
+### Streams, publishing and statistics
+
 ![Twitch recordings and clips awaiting review](screenshots/screenshot(1).jpg)
 ![YouTube publishing settings](screenshots/screenshot(2).jpg)
 ![Channel statistics and top Shorts](screenshots/screenshot.jpg)
@@ -44,3 +56,4 @@ Screenshots use example data and gameplay from published Rocket League clips.
 [docker]: https://www.docker.com
 [setup]: docs/setup.md
 [roadmap]: To-do.md
+[license]: LICENSE.md

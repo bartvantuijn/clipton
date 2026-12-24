@@ -67,7 +67,7 @@ USER clipton
 WORKDIR /srv/www
 
 # Prepare application
-COPY --chown=$UID:$GID .env.example ./
+COPY --chown=$UID:$GID .env.example LICENSE.md ./
 COPY --chown=$UID:$GID artisan ./
 COPY --chown=$UID:$GID app app/
 COPY --chown=$UID:$GID bootstrap bootstrap/

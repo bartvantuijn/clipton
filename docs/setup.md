@@ -69,6 +69,8 @@ Open Streams to select an earlier broadcast from the last successful channel sca
 
 ### Storage
 
+Streams and Queue load thumbnails as you scroll. Clipton extracts a frame locally from each clip on first view, including clips created before the upgrade. The private JPEG stays alongside its clip until that clip is removed. No reanalysis or API call is needed.
+
 Settings → Storage controls originals, pending clips, rejected clips and published files separately. The default is Always. Selecting 7, 30 or 90 days enables hourly cleanup for that category, including existing files. Age is measured from the last recording processing or clip state change. Approved clips awaiting upload are protected. Removed media cannot be restored by changing the setting. Decisions and historical statistics stay in the database.
 
 ### Highlight analysis
