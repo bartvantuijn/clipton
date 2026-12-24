@@ -1,28 +1,39 @@
-# Installation
+# Setup
 
-## Docker
+Run Clipton with Docker Compose and PostgreSQL 16, or use SQLite for local development. Each installation has one owner.
 
-From a fresh checkout with Docker Compose and OpenSSL installed, run the following once.
-Keep the generated environment file private and back it up with the volumes.
+## Requirements
+
+- Docker with Docker Compose v2 or later
+- OpenSSL to generate the application key and database password
+- Disk space for complete recordings, temporary files and vertical clips
+
+## Quick Start
+
+1. Save [docker-compose.example.yaml](../docker-compose.example.yaml) as `docker-compose.yaml` in an empty directory. It uses `ghcr.io/bartvantuijn/clipton:latest`. Replace `latest` with `0.1.0` to stay on the first prerelease.
+2. If the package is private, sign in with `docker login ghcr.io` using an account with package access and a token with `read:packages`. Alternatively, build from source below.
+3. Generate credentials once in that directory and start the services.
 
 ```bash
-cp -n docker-compose.example.yaml docker-compose.yaml
 if [ ! -e .env ]; then
-    printf 'APP_KEY=base64:%s\nDB_PASSWORD=%s\n' "$(openssl rand -base64 32)" "$(openssl rand -hex 24)" > .env
+    (umask 077 && printf 'APP_KEY=base64:%s\nDB_PASSWORD=%s\n' "$(openssl rand -base64 32)" "$(openssl rand -hex 24)" > .env)
 fi
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
-Open [Clipton](http://127.0.0.1:16688) and create the owner account. The first successful registration closes setup.
-The default binding is loopback only. Complete setup before exposing the service. For a reverse proxy, set APP_URL to the external origin and use HTTPS.
+4. Open [Clipton](http://127.0.0.1:16688) and create the owner account before exposing the service. Registration closes after setup.
+5. Enter your Twitch channel in Settings or import a recording from Streams. AI and YouTube are optional.
 
-Compose builds the image locally. Supervisor runs Caddy, PHP-FPM, the database queue worker and the scheduler. PostgreSQL 16 stores accounts and sessions in postgres-data. Application files live in clipton-data. Keep APP_KEY and DB_PASSWORD unchanged across upgrades.
+### Local development
 
-Rebuild after pulling changes with `docker compose up -d --build`. Use `docker compose logs clipton` for startup diagnostics and `docker compose down` to stop without removing data.
+#### A) With Docker (recommended)
 
-## Local development
+In a fresh checkout, copy the example to `docker-compose.yaml`. Replace the Clipton service’s `image: ghcr.io/bartvantuijn/clipton:latest` line with `build: .`. Generate the credentials as above, then run `docker compose up -d --build` instead of pulling. Rebuild after source changes.
 
-Use PHP 8.4 with SQLite, Composer 2 and Node 24. In a separate fresh checkout, copy .env.example to .env and set DB_CONNECTION to sqlite. Remove DB_DATABASE so Laravel uses database/database.sqlite.
+#### B) Without Docker
+
+Use PHP 8.4 with SQLite, Composer 2, Node 24, FFmpeg, FFprobe and yt-dlp. In a separate fresh checkout, copy `.env.example` to `.env`, set `DB_CONNECTION=sqlite` and remove `DB_DATABASE`. Set `APP_URL=http://127.0.0.1:16688`.
 
 ```bash
 composer install
@@ -36,7 +47,17 @@ php artisan serve --port=16688
 
 Stop the Docker application first if using the same port. Tests use an isolated in-memory database.
 
-## Twitch
+Start the default worker, YouTube worker and scheduler in separate terminals.
+
+```bash
+php artisan queue:work
+php artisan queue:work --queue=youtube --tries=1
+php artisan schedule:work
+```
+
+## Configuration
+
+### Twitch
 
 Enter your own channel name in Settings and save. Docker includes yt-dlp. Native installations also need yt-dlp on the worker and scheduler PATH. No API key is required for public archives.
 
@@ -46,11 +67,11 @@ Enable archived broadcasts on Twitch. Private or restricted videos may be unavai
 
 Open Streams to select an earlier broadcast from the last successful channel scan. Reanalyze searches for additional non-overlapping moments, retaining earlier files and decisions. Previously analyzed moments count against the same AI budget. If the original is gone, Clipton can fetch an available Twitch recording again.
 
-## Storage
+### Storage
 
 Settings → Storage controls originals, pending clips, rejected clips and published files separately. The default is Always. Selecting 7, 30 or 90 days enables hourly cleanup for that category, including existing files. Age is measured from the last recording processing or clip state change. Approved clips awaiting upload are protected. Removed media cannot be restored by changing the setting. Decisions and historical statistics stay in the database.
 
-## Highlight analysis
+### Highlight analysis
 
 Local detection works without a key. The detector compares sound levels and frame changes with a rolling baseline. It also checks for reactions up to two seconds after a visual event.
 
@@ -64,11 +85,11 @@ Automatic selects a profile for each moment from the visible scene. General cove
 
 Review shows scores and profiles. Streams shows reasons and request counts. Ratings help prioritize playback and never approve clips.
 
-## Review
+### Review
 
-Review opens on the home page with up to 30 pending clips. Swipe vertically to browse, left to reject or right to approve. Tap the video to pause, use Unmute for sound and tap the title to edit it. Desktop users can use the left and right arrow keys.
+Review shows the full pending count. More clips load automatically as you swipe. Swipe vertically to browse, left to reject or right to approve. Tap the video to pause, use Unmute once to keep sound on as you swipe and tap the title to edit it. Desktop users can use the left and right arrow keys.
 
-Undo restores the latest decision in the current page. Open Queue to download clips or restore older decisions from Approved or Rejected. Only approved clips are eligible for manual or scheduled YouTube uploads.
+Undo restores the latest decision in the current page. Open Queue to download clips or restore older decisions from Approved or Rejected. Only approved clips are eligible for manual or scheduled YouTube uploads. Queue estimates each upload time in your account time zone and shows when the last eligible clip will go out. Reload after changing the schedule.
 
 ## YouTube
 
@@ -113,11 +134,40 @@ Clips never overlap within a recording. Short recordings use their available dur
 
 Streams refreshes processing stages every five seconds while previews are paused. Failed recordings remain available for retry or deletion. A retry skips finished clips. Retention is opt-in. Deleting a recording in the dashboard also deletes its clips.
 
-Docker includes FFmpeg, FFprobe, a worker and a scheduler. For native development, install FFmpeg with libx264 and AAC, adjust PHP upload limits and run these in separate terminals alongside the web server.
-
-```bash
-php artisan queue:work
-php artisan schedule:work
-```
+Docker includes FFmpeg and FFprobe. For native development, enable libx264 and AAC and adjust PHP upload limits.
 
 The job timeout is six hours, with a 150-minute limit per media command. Keep DB_QUEUE_RETRY_AFTER above 21600 seconds. Processing time depends on CPU, resolution and recording length.
+
+## Environment Variables
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_KEY` | Persistent encryption key for saved credentials and sessions. Back it up securely. |
+| `DB_PASSWORD` | Shared by the app and PostgreSQL at first setup. Keep it unchanged on upgrades. |
+| `APP_URL` | Browser origin without a trailing slash. Defaults to `http://127.0.0.1:16688`. |
+| `YOUTUBE_UPLOADS_ENABLED` | Defaults to `false`. Set to `true` and reconnect Google to allow uploads. |
+
+## Custom Domains and SSL
+
+Complete owner setup locally. Point your HTTPS reverse proxy at `127.0.0.1:16688` on the same host. Set `APP_URL` in `.env`, run `docker compose up -d` and update the Google callback to match Settings. Allow large uploads if you import local recordings.
+
+## Volumes
+
+| Volume | Container path | Contents |
+| --- | --- | --- |
+| `clipton-data` | `/srv/www/storage/app` | Private originals and clips |
+| `postgres-data` | `/var/lib/postgresql/data` | PostgreSQL data including decisions, queue and upload history |
+
+Back up the media, a consistent database dump and `.env` together. Keep the Compose project name stable. Use `docker compose down` without `-v` to retain the volumes.
+
+## Updating
+
+Wait for active jobs to finish and take a backup. If using a fixed image version, update the tag first.
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose logs --tail=50 clipton
+```
+
+The container runs migrations on startup. Check the review queue and publishing settings after updating. To roll back a schema change, restore the matching database and media backup with the previous image and original application key.

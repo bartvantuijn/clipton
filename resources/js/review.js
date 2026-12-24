@@ -9,6 +9,9 @@ const cards = () => [...feed.children];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let active, gesture, last, busy = false, muted = true;
 
+// Keep the element the viewer unmuted. Mobile browsers can grant playback per element.
+const playback = video(feed.firstElementChild);
+let playAttempt = 0;
 let total = Number(feed.dataset.total);
 let loading = false;
 
@@ -54,16 +57,28 @@ function play(card) {
     if (!card || document.hidden || editor.open) return;
     const player = video(card);
     player.muted = muted;
-    player.play().catch(async () => {
-        if (card !== active || document.hidden || editor.open) return;
-        player.muted = muted = true;
-        update();
-        try { await player.play(); } catch { notice.textContent = 'Tap to play'; }
+    const attempt = ++playAttempt;
+    player.play().catch(error => {
+        if (attempt !== playAttempt || card !== active || document.hidden || editor.open || error.name === 'AbortError') return;
+        notice.textContent = 'Tap to play';
     });
 }
 
 function activate(card) {
     if (active && active !== card) video(active).pause();
+    if (card && video(card) !== playback) {
+        const preview = video(card);
+        const previous = playback.parentElement;
+        const previousSource = playback.dataset.src;
+        playback.dataset.src = preview.dataset.src;
+        playback.src = playback.dataset.src;
+        preview.dataset.src = previousSource;
+        preview.removeAttribute('src');
+        preview.muted = true;
+        preview.load();
+        preview.replaceWith(playback);
+        previous.prepend(preview);
+    }
     active = card;
     preparePlayers(card);
     update();
@@ -180,10 +195,10 @@ function toggle() {
 
 function bindCard(card) {
     const player = video(card);
-    player.ontimeupdate = () => card.querySelector('progress').value = player.currentTime / player.duration || 0;
+    player.ontimeupdate = () => player.parentElement.querySelector('progress').value = player.currentTime / player.duration || 0;
     card.querySelector('.edit').onclick = () => {
         if (busy || card !== active) return;
-        player.pause();
+        video(card).pause();
         editor.querySelector('input').value = card.querySelector('.edit span').textContent;
         editor.showModal();
     };

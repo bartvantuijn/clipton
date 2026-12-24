@@ -1,6 +1,6 @@
 services:
   clipton:
-    build: .
+    image: ghcr.io/bartvantuijn/clipton:latest
     restart: unless-stopped
     ports:
       - "127.0.0.1:16688:6688"
