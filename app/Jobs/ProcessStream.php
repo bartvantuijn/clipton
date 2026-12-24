@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\Publication;
 use App\Models\Stream;
 use App\Models\User;
 use App\Services\HighlightAnalysis;
@@ -43,7 +44,13 @@ class ProcessStream implements ShouldQueue
         $stream->update(['status' => 'Analyzing video']);
         $motion = $video->samples($path, $duration, false);
         $budget = User::where('ai_enabled', true)->value('ai_limit') ?? 0;
-        $moments = $detector->select($levels, $motion, $duration, $stream->length, max($stream->limit, $budget), $stream->spacing);
+        $excluded = $stream->clips()->get(['start', 'duration'])->toArray();
+        if ($stream->twitch_id) {
+            foreach (Publication::historicalStarts('twitch-' . $stream->twitch_id) as $start) {
+                $excluded[] = ['start' => $start, 'duration' => 20];
+            }
+        }
+        $moments = $detector->select($levels, $motion, $duration, $stream->length, max($stream->limit, $budget), $stream->spacing, $excluded);
         $moments = $analysis->rank($stream, $path, $moments);
 
         $disk->makeDirectory("clips/{$stream->id}");
@@ -59,7 +66,7 @@ class ProcessStream implements ShouldQueue
             $clip->save();
         }
 
-        $stream->update(['status' => 'complete', 'expires_at' => now()->addDays(7)]);
+        $stream->update(['status' => 'complete', 'expires_at' => null]);
     }
 
     public function failed(): void

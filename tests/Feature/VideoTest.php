@@ -93,6 +93,8 @@ class VideoTest extends TestCase
         $this->assertSame([6, false], (new VideoProcessor)->inspect($disk->path($clip->path())));
         $this->get('/streams')->assertSee('Visual change');
         $this->get("/clips/{$clip->id}", ['Range' => 'bytes=0-99'])->assertStatus(206);
+        $this->assertNull($stream->expires_at);
+        $this->put('/settings/storage', ['retention' => ['source' => 7, 'pending' => 0, 'uploaded' => 0, 'rejected' => 0]])->assertSessionHasNoErrors();
         $this->travelTo(now()->addDays(8)->startOfHour());
         $this->artisan('schedule:run')->assertSuccessful();
         $disk->assertMissing($stream->source);

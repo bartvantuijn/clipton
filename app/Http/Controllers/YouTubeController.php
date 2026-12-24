@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
@@ -26,7 +27,14 @@ class YouTubeController extends Controller
 
     public function connect(Request $request): RedirectResponse
     {
-        $input = $request->validate(['client_id' => 'required|string|max:255', 'client_secret' => 'required|string|max:512']);
+        if ($request->boolean('saved_client')) {
+            $encrypted = Storage::disk('local')->get('google-client.enc');
+            abort_unless($encrypted, 404);
+            $input = Crypt::decrypt($encrypted);
+        } else {
+            $input = $request->validate(['client_id' => 'required|string|max:255', 'client_secret' => 'required|string|max:512']);
+        }
+
         $state = Str::random(48);
         $verifier = Str::random(64);
         $request->session()->put('youtube_oauth', Crypt::encrypt([...$input, 'state' => $state, 'verifier' => $verifier, 'expires' => time() + 600]));
@@ -71,6 +79,7 @@ class YouTubeController extends Controller
             $owner = $request->user();
             $owner->youtube = [
                 ...$credentials,
+                'upload_access' => config('services.youtube.uploads'),
                 'refresh_token' => $token['refresh_token'],
                 'access_token' => $token['access_token'],
                 'expires' => time() + $token['expires_in'],
@@ -119,7 +128,7 @@ class YouTubeController extends Controller
         ]);
         $owner = $request->user();
         abort_if($request->boolean('auto_publish') && ! config('services.youtube.uploads'), 403);
-        if ($request->boolean('auto_publish') && ! $owner->youtube) {
+        if ($request->boolean('auto_publish') && ! $owner->canUpload()) {
             return back()->withErrors(['youtube' => 'Connect a YouTube channel first.']);
         }
         $owner->upload_times = collect(explode(',', $data['upload_times']))->map(fn ($time) => trim($time))->unique()->sort()->implode(',');
@@ -144,12 +153,19 @@ class YouTubeController extends Controller
 
     public function index(): View
     {
+        return view('published', ['publications' => Publication::latest('uploaded_at')->orderByDesc('id')->paginate(20)]);
+    }
+
+    public function statistics(): View
+    {
         $clips = Publication::where('channel', auth()->user()->channel_stats['id'] ?? '')
             ->whereNotNull('statistics')->get(['title', 'youtube_id', 'statistics'])
             ->reject(fn ($item) => $item->statistics['unavailable'] ?? false);
 
-        return view('published', [
-            'publications' => Publication::latest('id')->paginate(20),
+        return view('statistics', [
+            'total' => $clips->count(),
+            'comments' => $clips->sum('statistics.comments'),
+            'videos' => Publication::where('channel', auth()->user()->channel_stats['id'] ?? '')->where('state', 'uploaded')->latest('uploaded_at')->paginate(20),
             'views' => $clips->sum('statistics.views'),
             'likes' => $clips->sum('statistics.likes'),
             'leaders' => $clips->sortByDesc('statistics.views')->take(5),
@@ -184,7 +200,7 @@ class YouTubeController extends Controller
 
     public function retry(Request $request, Publication $publication): RedirectResponse
     {
-        abort_unless(config('services.youtube.uploads'), 403);
+        abort_unless($request->user()->canUpload(), 403);
         $data = $request->validate(['confirmed' => 'accepted', 'title' => ['required', 'string', 'max:100', 'not_regex:/[<>]/']]);
         abort_unless($request->user()->youtube && $request->user()->channel_stats['id'] === $publication->channel, 409);
         abort_unless(Publication::whereKey($publication->id)->where('state', 'inspect')->update([

@@ -40,7 +40,7 @@ class PublishingService
 
         return DB::transaction(function () use ($clipId, $slot, $deadline): bool {
             $owner = User::lockForUpdate()->first();
-            if (! $owner?->youtube || ($slot && (! $owner->auto_publish || Publication::where('slot', $slot)->exists()))) {
+            if (! $owner?->canUpload() || ($slot && (! $owner->auto_publish || Publication::where('slot', $slot)->exists()))) {
                 return false;
             }
 
@@ -53,7 +53,7 @@ class PublishingService
             foreach ($queue as $clip) {
                 $source = $clip->stream->twitch_id ? 'twitch-' . $clip->stream->twitch_id : ($clip->stream->fingerprint ?? $clip->stream->source);
                 $moment = $source . ':' . $clip->start;
-                if (Publication::where('moment', $moment)->exists()) {
+                if ($clip->alreadyCovered() || Publication::where('moment', $moment)->exists()) {
                     continue;
                 }
 

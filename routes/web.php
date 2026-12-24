@@ -21,6 +21,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/youtube/disconnect', 'disconnect');
         Route::put('/settings/youtube', 'settings');
         Route::post('/clips/{clip}/upload', 'upload');
+        Route::get('/statistics', 'statistics')->name('statistics');
         Route::get('/published', 'index')->name('published');
         Route::post('/youtube/sync', 'sync')->middleware('throttle:5,1');
         Route::post('/publications/{publication}/inspect', 'inspect');
@@ -31,8 +32,9 @@ Route::middleware('auth')->group(function (): void {
     Route::patch('/clips/{clip}/title', [ReviewController::class, 'title']);
     Route::get('/clips/{clip}/download', [ReviewController::class, 'download']);
     Route::put('/settings/ai', [IntegrationController::class, 'ai']);
-    Route::post('/twitch/connect', [IntegrationController::class, 'connect']);
-    Route::get('/twitch/callback', [IntegrationController::class, 'callback']);
+    Route::put('/settings/storage', [AccountController::class, 'storage']);
+    Route::post('/archives/{vod}', [StreamController::class, 'archive'])->whereNumber('vod');
+    Route::post('/streams/{stream}/generate', [StreamController::class, 'generate']);
     Route::put('/settings/twitch', [AccountController::class, 'twitch']);
     Route::get('/streams', [StreamController::class, 'index'])->name('streams');
     Route::post('/streams', [StreamController::class, 'store']);

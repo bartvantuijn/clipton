@@ -52,10 +52,17 @@ class User extends Authenticatable
             'auto_publish' => 'boolean',
             'openai_key' => 'encrypted',
             'ai_enabled' => 'boolean',
+            'retention' => 'array',
+            'archives' => 'array',
             'seen_vods' => 'array',
             'checked_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function canUpload(): bool
+    {
+        return config('services.youtube.uploads') && ($this->youtube['upload_access'] ?? false);
     }
 }

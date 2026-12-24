@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Publication;
 use App\Models\User;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -60,7 +61,7 @@ class YouTubeService
 
     public function upload(User $owner, Publication $publication): void
     {
-        if (! config('services.youtube.uploads')) {
+        if (! $owner->canUpload()) {
             throw new RuntimeException('Uploads disabled by the installation.');
         }
 
@@ -120,6 +121,24 @@ class YouTubeService
         return true;
     }
 
+    public function videos(User $owner, array $ids): Collection
+    {
+        return collect($this->client($owner)->get(self::API . 'videos', [
+            'part' => 'snippet,statistics,status', 'id' => implode(',', $ids),
+        ])->throw()->json('items'));
+    }
+
+    public function metrics(array $item): array
+    {
+        return [
+            'views' => $item['statistics']['viewCount'] ?? null,
+            'likes' => $item['statistics']['likeCount'] ?? null,
+            'comments' => $item['statistics']['commentCount'] ?? null,
+            'privacy' => $item['status']['privacyStatus'] ?? null,
+            'status' => $item['status']['uploadStatus'] ?? null,
+        ];
+    }
+
     public function sync(User $owner): void
     {
         try {
@@ -129,19 +148,10 @@ class YouTubeService
             }
 
             Publication::where('channel', $channel['id'])->where('state', 'uploaded')->chunkById(50, function ($batch) use ($owner): void {
-                $items = $this->client($owner)->get(self::API . 'videos', [
-                    'part' => 'statistics,status', 'id' => $batch->pluck('youtube_id')->implode(','),
-                ])->throw()->json('items');
-                $videos = collect($items)->keyBy('id');
+                $videos = $this->videos($owner, $batch->pluck('youtube_id')->all())->keyBy('id');
                 foreach ($batch as $publication) {
                     $item = $videos->get($publication->youtube_id);
-                    $publication->update(['statistics' => $item ? [
-                        'views' => $item['statistics']['viewCount'] ?? null,
-                        'likes' => $item['statistics']['likeCount'] ?? null,
-                        'comments' => $item['statistics']['commentCount'] ?? null,
-                        'privacy' => $item['status']['privacyStatus'] ?? null,
-                        'status' => $item['status']['uploadStatus'] ?? null,
-                    ] : ['unavailable' => true]]);
+                    $publication->update(['statistics' => $item ? $this->metrics($item) : ['unavailable' => true]]);
                 }
             });
             $owner->channel_stats = $channel;

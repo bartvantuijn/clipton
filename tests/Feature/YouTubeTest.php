@@ -26,7 +26,7 @@ class YouTubeTest extends TestCase
         Http::preventStrayRequests();
         $owner = User::factory()->create([
             'timezone' => 'Europe/Amsterdam',
-            'youtube' => ['access_token' => 'access', 'expires' => time() + 3600, 'refresh_token' => 'refresh', 'client_id' => 'client', 'client_secret' => 'secret'],
+            'youtube' => ['upload_access' => true, 'access_token' => 'access', 'expires' => time() + 3600, 'refresh_token' => 'refresh', 'client_id' => 'client', 'client_secret' => 'secret'],
             'channel_stats' => ['id' => 'channel', 'title' => 'Test channel', 'statistics' => []],
             'auto_publish' => true,
         ]);
@@ -44,6 +44,19 @@ class YouTubeTest extends TestCase
         Storage::disk('local')->put($clip->path(), 'test-data');
 
         return $clip;
+    }
+
+    public function test_saved_client_can_start_read_only_oauth_without_exposing_the_secret(): void
+    {
+        $this->owner();
+        config(['services.youtube.uploads' => false]);
+        Storage::disk('local')->put('google-client.enc', encrypt(['client_id' => 'saved-client', 'client_secret' => 'never-display']));
+        $this->get('/settings')->assertOk()->assertSee('Connect with saved Google client')->assertDontSee('never-display');
+        $response = $this->post('/youtube/connect', ['saved_client' => 1]);
+        parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $params);
+        $this->assertSame('saved-client', $params['client_id']);
+        $this->assertSame('https://www.googleapis.com/auth/youtube.readonly', $params['scope']);
+        $this->assertStringNotContainsString('never-display', $response->headers->get('Location'));
     }
 
     public function test_read_only_server_blocks_every_upload_path(): void
@@ -69,6 +82,37 @@ class YouTubeTest extends TestCase
         Http::assertNothingSent();
         $this->expectException(\RuntimeException::class);
         app(YouTubeService::class)->upload($owner, $publication);
+    }
+
+    public function test_an_old_read_only_connection_requires_reauthorization(): void
+    {
+        $owner = $this->owner();
+        $owner->youtube = ['access_token' => 'read-only'];
+        $owner->save();
+        $clip = $this->clip();
+        $this->assertFalse(app(PublishingService::class)->reserve($clip->id));
+        $this->get('/settings')->assertSee('Reconnect Google to grant upload access');
+        Queue::assertNothingPushed();
+    }
+
+    public function test_an_uncertain_or_uploaded_cut_blocks_overlapping_approvals(): void
+    {
+        $this->owner();
+        $earlier = $this->clip();
+        $later = $this->clip(13);
+        foreach (['held', 'uploaded'] as $decision) {
+            $earlier->decision = $decision;
+            $earlier->save();
+            $this->assertFalse(app(PublishingService::class)->reserve($later->id));
+        }
+        $later->decision = 'pending';
+        $later->alternate = true;
+        $later->save();
+        Storage::disk('local')->put($later->alternatePath(), 'original');
+        $this->get('/?stream=' . $later->stream_id)->assertSee('Shorts cut');
+        $this->get('/clips/' . $later->id . '?original=1')->assertOk();
+        $this->patchJson('/clips/' . $later->id . '/decision', ['from' => 'pending', 'decision' => 'approved'])->assertConflict();
+        Queue::assertNothingPushed();
     }
 
     public function test_schedule_uses_local_slots_and_claims_only_one_approved_clip(): void
@@ -181,7 +225,7 @@ class YouTubeTest extends TestCase
         ]);
         $this->post('/youtube/sync')->assertRedirect();
         $this->assertSame('new', $owner->refresh()->youtube['access_token']);
-        $this->get('/published')->assertSee('701 views')->assertSee('14 likes')->assertSee('Gaming');
+        $this->get('/statistics')->assertSee('701 views')->assertSee('14 likes')->assertSee('Gaming');
     }
 
     public function test_oauth_state_is_single_use_and_reconnect_stops_scheduling(): void

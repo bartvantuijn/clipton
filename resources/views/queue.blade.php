@@ -20,7 +20,7 @@
                 <label>Title<input name="title" maxlength="100" required value="{{ $clip->label() }}"></label>
                 <button>Save title</button>
             </form>
-            @if($decision === 'approved' && auth()->user()->youtube && config('services.youtube.uploads'))
+            @if($decision === 'approved' && auth()->user()->canUpload())
                 <form method="post" action="/clips/{{ $clip->id }}/upload" onsubmit="return confirm('Upload the saved title and clip to YouTube now?')">
                     @csrf
                     <button>Upload now · {{ auth()->user()->visibility }}</button>

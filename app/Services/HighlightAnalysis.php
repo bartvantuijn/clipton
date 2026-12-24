@@ -53,7 +53,7 @@ class HighlightAnalysis
         return $stream->analysis;
     }
 
-    private function assess(User $user, Stream $stream, string $path, array $moment): ?array
+    public function assess(User $user, Stream $stream, string $path, array $moment): ?array
     {
         try {
             $profiles = $user->ai_profile === 'auto' ? self::PROFILES : [$user->ai_profile => self::PROFILES[$user->ai_profile]];

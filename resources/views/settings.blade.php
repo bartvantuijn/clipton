@@ -12,7 +12,7 @@
     <p>Checks public broadcasts every 15 minutes. Existing archives are skipped. Clear the channel to stop new imports.</p>
     <div class="options">
         <label>Clip length (s)<input type="number" name="clip_length" min="5" max="180" required value="{{ old('clip_length', auth()->user()->clip_length) }}"></label>
-        <label>Max clips<input type="number" name="clip_limit" min="1" max="20" required value="{{ old('clip_limit', auth()->user()->clip_limit) }}"></label>
+        <label>Max clips<input type="number" name="clip_limit" min="1" max="40" required value="{{ old('clip_limit', auth()->user()->clip_limit) }}"></label>
         <label>Min spacing (s)<input type="number" name="clip_spacing" min="0" max="3600" required value="{{ old('clip_spacing', auth()->user()->clip_spacing) }}"></label>
     </div>
     <button>Save Twitch settings</button>
@@ -32,22 +32,24 @@
             <option value="{{ $profile }}" @selected(auth()->user()->ai_profile === $profile)>{{ $profile === 'auto' ? 'Automatic per moment' : ucwords(str_replace('_', ' ', $profile)) }}</option>
         @endforeach
     </select></label>
-    <label>Max requests per recording<input type="number" min="1" max="20" name="ai_limit" required value="{{ auth()->user()->ai_limit }}"></label>
+    <label>Max requests per recording<input type="number" min="1" max="40" name="ai_limit" required value="{{ auth()->user()->ai_limit }}"></label>
     <p>Extra candidates compete for the available clip slots. If AI is unavailable, local detection continues.</p>
     <button>Save highlight settings</button>
     @if(auth()->user()->openai_key)<button name="remove" value="1" formnovalidate>Remove API key</button>@endif
 </form>
-<form class="panel" method="post" action="/twitch/connect">
-    @csrf
-    <small>Optional · Twitch OAuth</small>
-    <details>
-        <summary>{{ auth()->user()->verified_channel ? 'Verified · '.auth()->user()->verified_channel : 'Verify channel ownership' }}</summary>
-        <p>Sign in once to select your Twitch channel and enable public archive import. Clipton discards the temporary access token.</p>
-        <label>Callback URL<input readonly value="{{ config('app.url') }}/twitch/callback"></label>
-        <label>Client ID<input name="client_id" required></label>
-        <label>Client secret<input type="password" name="client_secret" autocomplete="new-password" required></label>
-        <button>Verify with Twitch</button>
-    </details>
+<form class="panel" method="post" action="/settings/storage" id="storage">
+    @csrf @method('PUT')
+    <small>Storage</small>
+    <h2>Keep recordings and clips</h2>
+    <p>Hourly cleanup applies to existing files too. Approved clips awaiting upload are always kept.</p>
+    @foreach(\App\Services\MediaRetention::CATEGORIES as $key => $label)
+        <label>{{ $label }}<select name="retention[{{ $key }}]">
+            @foreach([0, 7, 30, 90] as $days)
+                <option value="{{ $days }}" @selected((auth()->user()->retention[$key] ?? 0) == $days)>{{ $days ? $days.' days' : 'Always' }}</option>
+            @endforeach
+        </select></label>
+    @endforeach
+    <button>Save storage settings</button>
 </form>
 <form class="panel" method="post" action="/settings">
     @csrf

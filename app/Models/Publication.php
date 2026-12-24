@@ -13,7 +13,22 @@ class Publication extends Model
 
     protected function casts(): array
     {
-        return ['deadline' => 'datetime', 'statistics' => 'array', 'uploaded_at' => 'datetime', 'upload_url' => 'encrypted', 'made_for_kids' => 'boolean'];
+        return ['legacy_sources' => 'array', 'deadline' => 'datetime', 'statistics' => 'array', 'uploaded_at' => 'datetime', 'upload_url' => 'encrypted', 'made_for_kids' => 'boolean'];
+    }
+
+    public static function historicalStarts(string $source): array
+    {
+        $starts = [];
+        foreach (self::whereNotNull('legacy_sources')->get(['legacy_sources']) as $record) {
+            foreach ($record->legacy_sources as $key) {
+                [$name, $time] = explode(':', $key);
+                if ($name === $source) {
+                    $starts[] = (float) $time;
+                }
+            }
+        }
+
+        return $starts;
     }
 
     public function clip(): BelongsTo

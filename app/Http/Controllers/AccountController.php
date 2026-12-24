@@ -60,18 +60,30 @@ class AccountController extends Controller
         return back()->with('status', 'Settings saved.');
     }
 
+    public function storage(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'retention' => 'required|array:source,pending,rejected,uploaded|size:4',
+            'retention.*' => 'required|integer|in:0,7,30,90',
+        ]);
+        $request->user()->retention = array_map('intval', $data['retention']);
+        $request->user()->save();
+
+        return back()->with('status', 'Storage settings saved.');
+    }
+
     public function twitch(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'channel' => 'nullable|string|regex:/^[A-Za-z0-9_]{1,25}$/',
             'clip_length' => 'required|integer|between:5,180',
-            'clip_limit' => 'required|integer|between:1,20',
+            'clip_limit' => 'required|integer|between:1,40',
             'clip_spacing' => 'required|integer|between:0,3600',
         ]);
         $user = $request->user();
         $channel = strtolower($data['channel'] ?? '') ?: null;
-        if ($user->channel !== $channel) {
-            $user->verified_channel = null;
+        if (strtolower($user->channel ?? '') !== ($channel ?? '')) {
+            $user->archives = null;
             $user->seen_vods = null;
             $user->checked_at = null;
             $user->check_failed = false;

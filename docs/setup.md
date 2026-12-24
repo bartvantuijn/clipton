@@ -42,13 +42,13 @@ Enter your own channel name in Settings and save. Docker includes yt-dlp. Native
 
 The scheduler checks every minute whether a scan is due. The first successful scan skips the current backlog. Every 15 minutes Clipton checks the 20 most recent archives and queues new broadcasts, skipping entries marked as live or processing. A channel change starts a fresh baseline. Clear the channel to stop future scans. Existing jobs and clips remain.
 
-Enable archived broadcasts on Twitch. Private or restricted videos may be unavailable. Check Streams for download errors and retry once the archive is ready. Allow disk space for full broadcasts. Successful source copies expire after seven days. The local upload size limit does not apply to Twitch downloads.
+Enable archived broadcasts on Twitch. Private or restricted videos may be unavailable. Check Streams for download errors and retry once the archive is ready. Allow disk space for full broadcasts. By default, recordings stay on disk. The local upload size limit does not apply to Twitch downloads.
 
-### Optional account verification
+Open Streams to select an earlier broadcast from the last successful channel scan. Reanalyze searches for additional non-overlapping moments, retaining earlier files and decisions. Previously analyzed moments count against the same AI budget. If the original is gone, Clipton can fetch an available Twitch recording again.
 
-Register an application in the [Twitch developer console](https://dev.twitch.tv/console/apps). Set APP_URL to the origin you use for Clipton, without a trailing slash. Open Settings and expand Verify channel ownership. Register the displayed callback URL exactly, then enter your client ID and secret. Complete authorization in the same browser within ten minutes.
+## Storage
 
-The callback checks the state and client ID, selects the verified channel and requests token revocation. Clipton keeps no long-lived Twitch tokens. Changing the channel clears its verification. This flow does not grant access to restricted archives.
+Settings → Storage controls originals, pending clips, rejected clips and published files separately. The default is Always. Selecting 7, 30 or 90 days enables hourly cleanup for that category, including existing files. Age is measured from the last recording processing or clip state change. Approved clips awaiting upload are protected. Removed media cannot be restored by changing the setting. Decisions and historical statistics stay in the database.
 
 ## Highlight analysis
 
@@ -88,7 +88,14 @@ The YouTube worker is separate from the video processor. For native development 
 
 ### History and recovery
 
-Queue → Published lists attempts, video links, visibility and hourly statistics. Refresh statistics retrieves channel totals and video metrics in batches of 50. Deleting a local recording preserves publication history. Duplicate detection uses the Twitch VOD ID or local source fingerprint and exact start time. Older local imports without fingerprints use the stored source path. Edited copies, shifted timestamps and uploads from other installations may not match. Clipton does not import history from Shorts automatically.
+Stats shows channel totals, tracked videos and a leaderboard. Queue → Published lists attempts, video links and visibility. Refresh statistics retrieves channel totals and video metrics in batches of 50. Deleting a local recording preserves publication history. Duplicate detection uses the Twitch VOD ID or local source fingerprint and exact start time. Older local imports without fingerprints use the stored source path. Edited copies, shifted timestamps and uploads from other installations may not match. For a one-time migration from Shorts, connect the correct YouTube channel and pipe the publication register into the container. Preview first, then apply.
+
+```bash
+docker compose exec -T clipton php artisan clipton:import-publications < published.json
+docker compose exec -T clipton php artisan clipton:import-publications --apply < published.json
+```
+
+Only videos verified on the connected channel are added. Duplicate IDs count once and retain their original source offsets. The import never queues uploads or creates review clips. Repeating the import skips existing IDs. Before switching schedulers, resolve any uncertain uploads separately.
 
 If an upload needs inspection, scheduling pauses for that channel. Check the existing resumable session using Check or link upload. If the video is already in YouTube Studio, enter its video ID to associate it with the original clip. Only retry after verifying that no copy exists. A manual retry uses the current visibility, description and audience. Reconnect the original channel first if access expired.
 
@@ -104,7 +111,7 @@ Start with 20 seconds per clip, up to 10 clips and 90 seconds between start time
 
 Clips never overlap within a recording. Short recordings use their available duration. The 1080 × 1920 output fits the full picture over a blurred background. Browser previews require sign-in.
 
-Streams refreshes processing stages every five seconds while previews are paused. Failed recordings remain available for retry or deletion. A retry skips finished clips. Successful imports expire after seven days, including those with no candidates. Hourly cleanup removes only Clipton's copy of the original. Deleting a recording in the dashboard also deletes its clips.
+Streams refreshes processing stages every five seconds while previews are paused. Failed recordings remain available for retry or deletion. A retry skips finished clips. Retention is opt-in. Deleting a recording in the dashboard also deletes its clips.
 
 Docker includes FFmpeg, FFprobe, a worker and a scheduler. For native development, install FFmpeg with libx264 and AAC, adjust PHP upload limits and run these in separate terminals alongside the web server.
 

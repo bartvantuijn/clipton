@@ -4,7 +4,7 @@ namespace App\Services;
 
 class HighlightDetector
 {
-    public function select(array $audio, array $motion, int $duration, int $length, int $limit, int $spacing): array
+    public function select(array $audio, array $motion, int $duration, int $length, int $limit, int $spacing, array $excluded = []): array
     {
         $length = min($duration, $length);
         $scores = [];
@@ -41,6 +41,12 @@ class HighlightDetector
         $clips = [];
         foreach ($scores as $second => $score) {
             $start = max(0, min($duration - $length, $second - intdiv($length, 2)));
+            foreach ($excluded as $existing) {
+                if ($start < $existing['start'] + $existing['duration'] && $start + $length > $existing['start']) {
+                    continue 2;
+                }
+            }
+
             foreach ($clips as $clip) {
                 if (abs($start - $clip['start']) < max($spacing, $length)) {
                     continue 2;

@@ -1,21 +1,14 @@
 <?php
 
 use App\Models\Publication;
-use App\Models\Stream;
 use App\Models\User;
+use App\Services\MediaRetention;
 use App\Services\PublishingService;
 use App\Services\TwitchService;
 use App\Services\YouTubeService;
 use Illuminate\Support\Facades\Schedule;
-use Illuminate\Support\Facades\Storage;
 
-Schedule::call(function (): void {
-    Stream::where('status', 'complete')->where('expires_at', '<=', now())->each(function (Stream $stream): void {
-        if (Storage::disk('local')->delete($stream->source)) {
-            $stream->update(['expires_at' => null]);
-        }
-    });
-})->hourly();
+Schedule::call(fn () => app(MediaRetention::class)->clean())->hourly();
 
 Schedule::call(function (): void {
     $owner = User::whereNotNull('channel')->first();

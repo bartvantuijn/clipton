@@ -37,6 +37,9 @@
                         <a target="_blank" rel="noopener" href="https://www.twitch.tv/videos/{{ $clip->stream->twitch_id }}?t={{ gmdate('H\hi\ms\s', $clip->start) }}">Twitch ↗</a>
                     @endif
                     {{ gmdate('H:i:s', $clip->start) }} · <a href="/clips/{{ $clip->id }}/download">Download</a>
+                    @if($clip->alternate)
+                        · <a target="_blank" rel="noopener" href="/clips/{{ $clip->id }}?original=1">Shorts cut ↗</a>
+                    @endif
                     <progress max="1" value="0" aria-label="Playback position"></progress>
                 </div>
             </div>
@@ -45,6 +48,7 @@
     <div class="review-top">
         <a href="/streams">‹ Streams</a>
         <span id="counter"></span>
+        <a href="/statistics">Stats</a>
         <a href="/queue">Queue</a>
     </div>
     <div class="review-bottom">
@@ -58,7 +62,7 @@
     </div>
     <div id="done" hidden>
         <h2>{{ $clips->hasMorePages() ? 'Batch complete' : "You're all caught up" }}</h2>
-        <a href="/">{{ $clips->hasMorePages() ? 'Review more clips →' : 'Back to dashboard' }}</a>
+        <a href="{{ $clips->hasMorePages() && request()->integer('stream') ? '/?stream='.request()->integer('stream') : '/' }}">{{ $clips->hasMorePages() ? 'Review more clips →' : 'Back to dashboard' }}</a>
     </div>
     <dialog id="editor">
         <form>

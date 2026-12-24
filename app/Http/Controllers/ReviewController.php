@@ -12,10 +12,10 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReviewController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('review', [
-            'clips' => Clip::with('stream')->where('decision', 'pending')->orderBy('id')->simplePaginate(30),
+            'clips' => Clip::whereNull('removed_at')->with('stream')->where('decision', 'pending')->when($request->integer('stream'), fn ($query, $stream) => $query->where('stream_id', $stream))->orderBy('id')->simplePaginate(30),
         ]);
     }
 
@@ -25,7 +25,7 @@ class ReviewController extends Controller
 
         return view('queue', [
             'decision' => $decision,
-            'clips' => Clip::with('stream')->where('decision', $decision)->orderBy('updated_at', $decision === 'approved' ? 'asc' : 'desc')->orderBy('id')->paginate(12)->withQueryString(),
+            'clips' => Clip::whereNull('removed_at')->with('stream')->where('decision', $decision)->orderBy('updated_at', $decision === 'approved' ? 'asc' : 'desc')->orderBy('id')->paginate(12)->withQueryString(),
         ]);
     }
 
@@ -35,8 +35,9 @@ class ReviewController extends Controller
             'from' => 'required|in:pending,approved,rejected',
             'decision' => 'required|in:pending,approved,rejected',
         ]);
+        abort_if($data['decision'] === 'approved' && $clip->alreadyCovered(), 409);
         abort_if(($data['from'] === 'pending') === ($data['decision'] === 'pending'), 422);
-        abort_unless(Clip::whereKey($clip->id)->where('decision', $data['from'])->update(['decision' => $data['decision']]), 409);
+        abort_unless(Clip::whereNull('removed_at')->whereKey($clip->id)->where('decision', $data['from'])->update(['decision' => $data['decision']]), 409);
 
         return $request->expectsJson() ? response()->noContent() : back()->with('status', 'Returned to review.');
     }
@@ -44,7 +45,7 @@ class ReviewController extends Controller
     public function title(Request $request, Clip $clip): Response | RedirectResponse
     {
         $clip->title = $request->validate(['title' => 'required|string|max:100'])['title'];
-        abort_unless(Clip::whereKey($clip->id)->whereIn('decision', ['approved', 'pending', 'rejected'])->toBase()->update(['title' => $clip->title]), 409);
+        abort_unless(Clip::whereNull('removed_at')->whereKey($clip->id)->whereIn('decision', ['approved', 'pending', 'rejected'])->toBase()->update(['title' => $clip->title]), 409);
 
         return $request->expectsJson() ? response()->noContent() : back()->with('status', 'Title saved.');
     }

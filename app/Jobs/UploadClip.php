@@ -37,7 +37,7 @@ class UploadClip implements ShouldQueue
         try {
             $publication = Publication::findOrFail($this->id);
             $owner = User::firstOrFail();
-            if (! $owner->youtube || $owner->channel_stats['id'] !== $publication->channel || ($publication->deadline && (! $owner->auto_publish || $publication->deadline->lte(now())))) {
+            if (! $owner->canUpload() || $owner->channel_stats['id'] !== $publication->channel || ($publication->deadline && (! $owner->auto_publish || $publication->deadline->lte(now())))) {
                 $this->failed();
 
                 return;

@@ -68,3 +68,9 @@ dialog .quiet { margin-top: 1rem }
 @media (max-width: 700px) { header nav { order: 3; width: 100%; justify-content: space-between; gap: .4rem; font-size: .9rem } }
 @media (prefers-reduced-motion: reduce) { .moment { transition: none } }
 input[type=checkbox] { width: auto; margin: 0 .4rem 0 0; accent-color: var(--accent) }
+.archive-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-top: 1px solid var(--line) }
+.archive-row button { width: auto; margin: 0 }
+.metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6rem; margin-block: 1.5rem }
+.metrics div { padding: .8rem; background: #101113; border-radius: 12px; color: #b6b9bc; font-size: .88rem }
+.metrics strong { display: block; color: var(--accent); font-size: clamp(1.05rem,3vw,1.8rem); font-variant-numeric: tabular-nums }
+@media (max-width: 440px) { .metrics div { padding: .5rem; font-size: .75rem } .metrics { gap: .3rem } header nav { flex-wrap: wrap; font-size: .8rem } }

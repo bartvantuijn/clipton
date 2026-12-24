@@ -4,6 +4,18 @@
 <small>Sources</small>
 <h1>Streams</h1>
 <p>@include('twitch-status') · <a href="/settings">Settings</a></p>
+@if($archives->isNotEmpty())
+<details>
+    <summary>Import an earlier Twitch broadcast ({{ $archives->count() }})</summary>
+    @foreach($archives as $id => $title)
+        <form class="archive-row" method="post" action="/archives/{{ $id }}">
+            @csrf
+            <a href="https://www.twitch.tv/videos/{{ $id }}" target="_blank" rel="noopener">{{ $title }} · {{ $id }} ↗</a>
+            <button>Import</button>
+        </form>
+    @endforeach
+</details>
+@endif
 <details id="import" @if($errors->any()) open @endif>
 <summary>Import a local recording</summary>
 <form class="import" method="post" enctype="multipart/form-data" action="/streams">
@@ -17,7 +29,7 @@
         <label>Max clips<input type="number" name="limit" min="1" max="20" value="{{ old('limit', 10) }}" required></label>
         <label>Min spacing (s)<input type="number" name="spacing" min="0" max="3600" value="{{ old('spacing', 90) }}" required></label>
     </div>
-    <p>Originals are removed seven days after processing. Clips stay until you delete the recording here.</p>
+    <p>Recordings and clips follow your <a href="/settings#storage">storage settings</a>.</p>
     <button>Find highlights</button>
 </form>
 </details>
@@ -27,6 +39,9 @@
         <article>
             <strong>{{ $stream->name }}</strong>
             <p>{{ $stream->duration ? gmdate('H:i:s', $stream->duration).' · ' : '' }}{{ $stream->clips->count() }} clips</p>
+            @if($pending = $stream->clips->where('decision', 'pending')->count())
+                <p><a href="/?stream={{ $stream->id }}">Review {{ $pending }} clips →</a></p>
+            @endif
             @if($stream->ai_requests)<p>{{ $stream->ai_requests }} AI requests</p>@endif
             @if($stream->ai_failed)<p>AI analysis stopped. Remaining moments use local detection. Check your model, API access and usage limits.</p>@endif
             @if($stream->status === 'failed')
@@ -34,8 +49,25 @@
                 <form method="post" action="/streams/{{ $stream->id }}/retry">@csrf<button>Retry processing</button></form>
             @elseif($stream->status === 'complete')
                 <small>Complete</small>
-                <p>{{ $stream->expires_at ? 'Original expires '.$stream->expires_at->timezone(auth()->user()->timezone ?? 'UTC')->format('M j, Y H:i') : 'Original removed' }}</p>
-                @if($stream->clips->isEmpty())<p>No distinct audio or visual changes detected.</p>@endif
+                @php($hasSource = Storage::disk('local')->exists($stream->source))
+                <p>{{ $hasSource ? 'Original saved' : 'Original removed' }}</p>
+                @if($stream->twitch_id || $hasSource)
+                    <details>
+                        <summary>Reanalyze and generate more clips</summary>
+                        <form method="post" action="/streams/{{ $stream->id }}/generate">
+                            @csrf
+                            <p>Only new, non-overlapping moments will be added. Existing clips keep their decisions. The original AI request limit still applies.</p>
+                            @unless($hasSource)<p>Clipton will download the Twitch recording again if available.</p>@endunless
+                            <div class="options">
+                                <label>Clip length (s)<input type="number" name="length" min="5" max="180" required value="{{ $stream->length }}"></label>
+                                <label>Max extra clips<input type="number" name="limit" min="1" max="40" required value="5"></label>
+                                <label>Min spacing (s)<input type="number" name="spacing" min="0" max="3600" required value="{{ $stream->spacing }}"></label>
+                            </div>
+                            <button>Generate extra clips</button>
+                        </form>
+                    </details>
+                @endif
+                @if($stream->analysis === [])<p>No new distinct moments detected.</p>@endif
             @else
                 <small data-processing>{{ ucfirst($stream->status) }}…</small>
             @endif
@@ -44,6 +76,8 @@
                     <div>
                         <video controls playsinline preload="none" src="/clips/{{ $clip->id }}"></video>
                         <p>{{ gmdate('H:i:s', $clip->start) }} · {{ $clip->signal }}</p>
+                        <p>{{ $clip->decision === 'held' ? 'Upload unconfirmed · excluded' : ucfirst($clip->decision) }} · {{ $clip->label() }}</p>
+                        @if($clip->alternate)<a target="_blank" rel="noopener" href="/clips/{{ $clip->id }}?original=1">Watch original Shorts cut ↗</a>@endif
                         @if($clip->score)<p>{{ $clip->score }}/5 · {{ $clip->reason }}</p>@endif
                     </div>
                 @endforeach

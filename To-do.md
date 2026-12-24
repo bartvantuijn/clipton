@@ -27,8 +27,7 @@
 ## Twitch and AI
 
 - [x] Discover public Twitch VODs without importing the entire backlog.
-- [x] Add one-time Twitch OAuth channel verification.
-- [ ] Verify OAuth with a real Twitch app.
+- [x] Import earlier public archives by channel name and reanalyze without replacing existing clips.
 - [x] Add optional OpenAI titles and scores with usage limits.
 - [x] Add automatic, general, Rocket League, racing, shooter, strategy and creative profile selection.
 - [ ] Compare automatic and fixed profiles on real broadcasts, including missed events and false positives.

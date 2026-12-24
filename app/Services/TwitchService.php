@@ -35,13 +35,19 @@ class TwitchService
             }
 
             // The first successful scan establishes a baseline without importing old broadcasts.
+            $archives = [];
             $seen = $user->seen_vods ?? [];
             foreach (array_reverse($entries) as $entry) {
                 $id = preg_replace('/^v/', '', (string) ($entry['id'] ?? ''));
                 if (! ctype_digit($id)) {
                     throw new RuntimeException('Invalid Twitch broadcast ID.');
                 }
-                if (str_contains($entry['thumbnail'] ?? '', '404_processing_') || in_array($id, $seen, true) || ($entry['is_live'] ?? false) || in_array($entry['live_status'] ?? '', ['is_live', 'is_upcoming', 'post_live'])) {
+                if (str_contains($entry['thumbnail'] ?? '', '404_processing_') || ($entry['is_live'] ?? false) || in_array($entry['live_status'] ?? '', ['is_live', 'is_upcoming', 'post_live'])) {
+                    continue;
+                }
+
+                $archives[$id] = mb_substr($entry['title'] ?? "Twitch {$id}", 0, 255);
+                if (in_array($id, $seen, true)) {
                     continue;
                 }
 
@@ -50,22 +56,28 @@ class TwitchService
                     continue;
                 }
 
-                $stream = Stream::create([
-                    'twitch_id' => $id,
-                    'name' => mb_substr($entry['title'] ?? "Twitch {$id}", 0, 255),
-                    'source' => "streams/twitch-{$id}.mp4",
-                    'length' => $user->clip_length,
-                    'limit' => $user->clip_limit,
-                    'spacing' => $user->clip_spacing,
-                ]);
-                ProcessStream::dispatch($stream->id);
+                $this->enqueue($user, $id, $archives[$id]);
             }
 
+            $user->archives = $archives;
             $user->seen_vods = $seen;
             $user->checked_at = now();
             $user->check_failed = false;
             $user->save();
         });
+    }
+
+    public function enqueue(User $user, string $id, string $title): void
+    {
+        $stream = Stream::create([
+            'twitch_id' => $id,
+            'name' => $title,
+            'source' => "streams/twitch-{$id}.mp4",
+            'length' => $user->clip_length,
+            'limit' => $user->clip_limit,
+            'spacing' => $user->clip_spacing,
+        ]);
+        ProcessStream::dispatch($stream->id);
     }
 
     public function download(Stream $stream): void

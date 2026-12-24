@@ -5,36 +5,18 @@
 <small>YouTube</small>
 <h1>Published</h1>
 <nav><a href="/queue">Approved</a><a href="/queue?rejected=1">Rejected</a><a href="/published" aria-current="page">Published</a></nav>
-@if($owner->youtube)
-    @php($stats = $owner->channel_stats['statistics'])
-    <article>
-        <h2>{{ $owner->channel_stats['title'] }}</h2>
-        <div class="options">
-            @foreach(['viewCount' => 'Channel views', 'subscriberCount' => 'Subscribers', 'videoCount' => 'Videos'] as $key => $label)
-                <div>{{ $label }}<h2>{{ isset($stats[$key]) ? number_format($stats[$key]) : '—' }}</h2></div>
-            @endforeach
-        </div>
-        @if($leaders->isNotEmpty())
-            <h3>Top Shorts</h3>
-            <p>Clipton uploads · {{ number_format($views) }} views · {{ number_format($likes) }} likes</p>
-            <ol>
-                @foreach($leaders as $leader)
-                    <li><a href="https://youtu.be/{{ $leader->youtube_id }}">{{ $leader->title }}</a> · {{ number_format($leader->statistics['views'] ?? 0) }} views</li>
-                @endforeach
-            </ol>
-        @endif
-        <p>{{ $owner->synced_at ? 'Updated '.$owner->synced_at->diffForHumans() : 'Updates hourly' }}</p>
-        @if($owner->sync_failed)<p role="alert">Last sync failed. Check your connection.</p>@endif
-        <form action="/youtube/sync" method="post">@csrf<button>Refresh statistics</button></form>
-    </article>
-@else
-    <p><a href="/settings#youtube">Connect YouTube</a></p>
-@endif
+<p><a href="/statistics">View channel statistics →</a></p>
 @forelse($publications as $publication)
     <article>
         <small>{{ $publication->state === 'inspect' ? 'Check upload' : $publication->state }} · {{ $publication->statistics['privacy'] ?? $publication->visibility }}</small>
         <h2>{{ $publication->title }}</h2>
-        <p>{{ ($publication->uploaded_at ?? $publication->created_at)->timezone($owner->timezone ?? 'UTC')->format('M j, Y H:i') }} · {{ $publication->slot ? 'Scheduled' : 'Manual' }}</p>
+        <p>{{ ($publication->uploaded_at ?? $publication->created_at)->timezone($owner->timezone ?? 'UTC')->format('M j, Y H:i') }} · {{ $publication->legacy_sources ? 'Imported from Shorts' : ($publication->slot ? 'Scheduled' : 'Manual') }}
+        @foreach($publication->legacy_sources ?? [] as $source)
+            @if(str_starts_with($source, 'twitch-'))
+                @php([$vod, $start] = explode(':', substr($source, 7)))
+                · <a href="https://www.twitch.tv/videos/{{ $vod }}?t={{ (int) $start }}s">VOD {{ $vod }} at {{ $start }}s</a>
+            @endif
+        @endforeach</p>
         @if($publication->youtube_id)
             <a href="https://youtu.be/{{ $publication->youtube_id }}">Watch on YouTube ↗</a>
             @if($publication->statistics['unavailable'] ?? false)

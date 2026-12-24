@@ -45,6 +45,34 @@ class AnalysisTest extends TestCase
         ]]]]];
     }
 
+    public function test_backfill_only_scores_missing_clips_and_respects_the_new_limit(): void
+    {
+        $owner = $this->configure();
+        $settings = $owner->only(['ai_model', 'ai_language', 'ai_profile']) + ['ai_enabled' => 1];
+        $this->put('/settings/ai', $settings + ['ai_limit' => 41])->assertSessionHasErrors('ai_limit');
+        $this->put('/settings/ai', $settings + ['ai_limit' => 40])->assertSessionHasNoErrors();
+        $stream = $this->recording();
+        $stream->ai_requests = 38;
+        $stream->analysis = [['start' => 0], ['start' => 30], ['start' => 60]];
+        $stream->update(['status' => 'complete']);
+        Storage::fake('local')->put($stream->source, 'source');
+        foreach ([0, 30, 60] as $start) {
+            $stream->clips()->create(['start' => $start, 'duration' => 20, 'signal' => 'Audio', 'score' => $start === 0 ? 2 : null, 'title' => $start === 60 ? null : 'Manual']);
+        }
+        $this->mock(VideoProcessor::class)->shouldReceive('frames')->twice()->andReturn(['a', 'b', 'c']);
+        Http::fakeSequence()->push($this->response(4))->push($this->response(5));
+        $this->travel(1)->hours();
+        $this->artisan('clipton:assess-missing', ['stream' => $stream->id])->assertSuccessful();
+        $this->artisan('clipton:assess-missing', ['stream' => $stream->id])->assertSuccessful();
+        $this->assertSame(40, $stream->refresh()->ai_requests);
+        $this->assertSame(5, $stream->analysis[2]['score']);
+        $clips = $stream->clips()->orderBy('start')->get();
+        $this->assertSame([2, 4, 5], $clips->pluck('score')->all());
+        $this->assertSame(['Manual', 'Manual', 'Redding op de doellijn'], $clips->pluck('title')->all());
+        $this->assertTrue($clips->every(fn ($clip) => $clip->decision === 'pending' && $clip->created_at->eq($clip->updated_at)));
+        Http::assertSentCount(2);
+    }
+
     public function test_private_key_can_be_removed_and_is_never_displayed(): void
     {
         $owner = $this->configure();
@@ -110,21 +138,5 @@ class AnalysisTest extends TestCase
         $this->assertSame([['start' => 12]], $result);
         $this->assertTrue((bool) $stream->refresh()->ai_failed);
         Http::assertSentCount(1);
-    }
-
-    public function test_twitch_identity_is_verified_once_and_token_is_revoked(): void
-    {
-        $user = User::factory()->create();
-        Http::fake([
-            'id.twitch.tv/oauth2/token' => Http::response(['access_token' => 'temporary']),
-            'id.twitch.tv/oauth2/validate' => Http::response(['client_id' => 'client', 'login' => 'streamer']),
-            'id.twitch.tv/oauth2/revoke' => Http::response(),
-        ]);
-        $this->actingAs($user)->post('/twitch/connect', ['client_id' => 'client', 'client_secret' => 'secret'])->assertRedirect();
-        $url = '/twitch/callback?code=example&state=' . session('twitch_verification.state');
-        $this->get($url)->assertRedirect('/settings')->assertSessionHasNoErrors();
-        $this->assertSame('streamer', $user->refresh()->verified_channel);
-        $this->get($url)->assertSessionHasErrors('twitch');
-        Http::assertSentCount(3);
     }
 }
