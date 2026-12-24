@@ -14,9 +14,15 @@ class ReviewController extends Controller
 {
     public function index(Request $request): View
     {
-        return view('review', [
-            'clips' => Clip::whereNull('removed_at')->with('stream')->where('decision', 'pending')->when($request->integer('stream'), fn ($query, $stream) => $query->where('stream_id', $stream))->orderBy('id')->simplePaginate(30),
-        ]);
+        $pending = Clip::whereNull('removed_at')->where('decision', 'pending')
+            ->when($request->integer('stream'), fn ($query, $stream) => $query->where('stream_id', $stream));
+        $after = $request->integer('after');
+        $total = $after ? null : $pending->count();
+
+        // Decisions remove rows from the feed, so an offset would skip clips.
+        $clips = $pending->with('stream')->where('id', '>', $after)->orderBy('id')->simplePaginate(30, page: 1);
+
+        return view($after ? 'review-cards' : 'review', compact('clips', 'total'));
     }
 
     public function queue(Request $request): View

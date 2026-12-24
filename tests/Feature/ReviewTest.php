@@ -16,6 +16,22 @@ class ReviewTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_review_continues_after_decisions_without_skipping_clips(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $stream = Stream::create(['source' => 'demo.mp4', 'name' => 'Session', 'length' => 20, 'limit' => 40, 'spacing' => 90]);
+        foreach (range(1, 32) as $i) {
+            $clips[$i] = $stream->clips()->create(['start' => $i * 90, 'duration' => 20, 'signal' => 'Audio rise']);
+        }
+        $url = '/?stream=' . $stream->id;
+        $this->get($url)->assertSee('1 / 32')->assertSee('data-next="' . $clips[30]->id . '"', false)
+            ->assertDontSee('data-id="' . $clips[31]->id . '"', false);
+        $this->patchJson('/clips/' . $clips[1]->id . '/decision', ['from' => 'pending', 'decision' => 'rejected'])->assertNoContent();
+        $this->get($url . '&after=' . $clips[30]->id)->assertSee('data-next=""', false)
+            ->assertViewHas('clips', fn ($clips) => $clips->count() === 2);
+        $this->get($url)->assertSee('1 / 31');
+    }
+
     public function test_review_title_decisions_and_recovery(): void
     {
         $disk = Storage::fake('local');

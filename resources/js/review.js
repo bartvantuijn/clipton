@@ -9,9 +9,42 @@ const cards = () => [...feed.children];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let active, gesture, last, busy = false, muted = true;
 
+let total = Number(feed.dataset.total);
+let loading = false;
+
+async function loadMore() {
+    if (loading || !feed.dataset.next || (active && feed.childElementCount - cards().indexOf(active) > 8)) return;
+    loading = true;
+    const url = new URL(location.href);
+    url.searchParams.set('after', feed.dataset.next);
+    try {
+        const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error();
+        const template = document.createElement('template');
+        template.innerHTML = await response.text();
+        const batch = template.content.querySelector('#feed');
+        if (!batch) throw new Error();
+        feed.dataset.next = batch.dataset.next;
+        const incoming = [...batch.children];
+        incoming.forEach(bindCard);
+        feed.append(...incoming);
+        if (!feed.dataset.next) total = feed.childElementCount;
+        if (!active || active === incoming[0]?.previousElementSibling) {
+            if (!active) show(feed.firstElementChild);
+            else preparePlayers(active);
+        }
+        update();
+    } catch {
+        notice.textContent = 'Could not load clips. Retrying…';
+        setTimeout(loadMore, 3000);
+    } finally {
+        loading = false;
+    }
+}
+
 function update() {
-    find('#done').hidden = !!active;
-    find('#counter').textContent = active ? (cards().indexOf(active) + 1) + ' / ' + feed.childElementCount : '';
+    find('#done').hidden = !!active || !!feed.dataset.next;
+    find('#counter').textContent = active ? (cards().indexOf(active) + 1) + ' / ' + total : (feed.dataset.next ? 'Loading…' : '');
     undo.disabled = busy || !last;
     for (const button of [sound, find('#approve'), find('#reject')]) button.disabled = busy || !active;
     sound.textContent = muted ? 'Unmute' : 'Mute';
@@ -32,6 +65,13 @@ function play(card) {
 function activate(card) {
     if (active && active !== card) video(active).pause();
     active = card;
+    preparePlayers(card);
+    update();
+    play(card);
+    loadMore();
+}
+
+function preparePlayers(card) {
     for (const item of cards()) {
         const player = video(item);
         if (item === card || item === card?.nextElementSibling || item === card?.previousElementSibling) {
@@ -44,8 +84,6 @@ function activate(card) {
             player.load();
         }
     }
-    update();
-    play(card);
 }
 
 function show(card) {
@@ -78,7 +116,7 @@ function reset(card) {
 async function decide(decision) {
     if (busy || !active || editor.open) return;
     const card = active;
-    const next = card.nextElementSibling || card.previousElementSibling;
+
     busy = true;
     update();
     feed.style.overflowY = 'hidden';
@@ -89,6 +127,8 @@ async function decide(decision) {
     try {
         await Promise.all([save(card, 'decision', { from: 'pending', decision }), new Promise(resolve => setTimeout(resolve, reduced ? 0 : 180))]);
         last = { card, decision, index: cards().indexOf(card) };
+        const next = card.nextElementSibling || card.previousElementSibling;
+        total--;
         card.remove();
         reset(card);
         show(next);
@@ -111,6 +151,7 @@ undo.onclick = async () => {
     const { card, decision, index } = last;
     try {
         await save(card, 'decision', { from: decision, decision: 'pending' });
+        total++;
         feed.insertBefore(card, feed.children[index] || null);
         last = null;
         show(card);
@@ -137,7 +178,7 @@ function toggle() {
     notice.textContent = video(active).paused ? 'Paused · Tap to play' : 'Swipe up to skip';
 }
 
-for (const card of cards()) {
+function bindCard(card) {
     const player = video(card);
     player.ontimeupdate = () => card.querySelector('progress').value = player.currentTime / player.duration || 0;
     card.querySelector('.edit').onclick = () => {
@@ -217,4 +258,5 @@ document.addEventListener('keydown', event => {
         toggle();
     }
 });
+cards().forEach(bindCard);
 activate(feed.firstElementChild);
