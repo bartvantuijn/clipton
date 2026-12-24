@@ -63,6 +63,19 @@ class VideoProcessor
         return $frames;
     }
 
+    public function thumbnail(string $path, int $duration): string
+    {
+        $frame = (new Process(['ffmpeg', '-v', 'error', '-threads', '1', '-ss', (string) ($duration / 2),
+            ...self::INPUT, '-i', $path, '-map', '0:v:0', '-frames:v', '1', '-vf', 'scale=360:-2',
+            '-threads', '1', '-q:v', '4', '-c:v', 'mjpeg', '-f', 'image2pipe', 'pipe:1']))
+            ->setTimeout(15)->mustRun()->getOutput();
+        if ($frame === '') {
+            throw new RuntimeException('Missing thumbnail frame.');
+        }
+
+        return $frame;
+    }
+
     public function render(string $path, string $target, int $start, int $duration): void
     {
         // Keep the entire frame in view over a low-resolution blurred background.

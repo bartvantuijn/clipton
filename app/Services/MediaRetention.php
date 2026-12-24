@@ -41,7 +41,7 @@ class MediaRetention
             (clone $eligible)->eachById(function (Clip $clip) use ($eligible, $disk): void {
                 DB::transaction(function () use ($eligible, $clip, $disk): void {
                     $locked = (clone $eligible)->whereKey($clip->id)->lockForUpdate()->first();
-                    if ($locked && (! $locked->alternate || $disk->delete($locked->alternatePath())) && $disk->delete($locked->path())) {
+                    if ($locked && $disk->delete($locked->thumbnailPath()) && (! $locked->alternate || $disk->delete($locked->alternatePath())) && $disk->delete($locked->path())) {
                         $locked->removed_at = now();
                         $locked->save();
                     }

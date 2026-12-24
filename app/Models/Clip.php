@@ -32,6 +32,11 @@ class Clip extends Model
             ->whereRaw('start + duration > ?', [$this->start])->exists();
     }
 
+    public function thumbnailPath(): string
+    {
+        return "clips/{$this->stream_id}/{$this->start}.jpg";
+    }
+
     public function alternatePath(): string
     {
         return "clips/{$this->stream_id}/{$this->start}.original.mp4";

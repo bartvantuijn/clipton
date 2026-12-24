@@ -24,7 +24,7 @@
             @elseif($decision === 'approved')
                 <p>Not scheduled</p>
             @endif
-            <video controls playsinline preload="none" src="/clips/{{ $clip->id }}"></video>
+            <video controls playsinline preload="none" data-poster="/clips/{{ $clip->id }}/thumbnail" src="/clips/{{ $clip->id }}"></video>
             <form method="post" action="/clips/{{ $clip->id }}/title">
                 @csrf @method('PATCH')
                 <label>Title<input name="title" maxlength="100" required value="{{ $clip->label() }}"></label>
@@ -50,4 +50,5 @@
 </div>
 @if($clips->previousPageUrl())<a href="{{ $clips->previousPageUrl() }}">Previous</a>@endif
 @if($clips->nextPageUrl())<a href="{{ $clips->nextPageUrl() }}">Next</a>@endif
+@include('thumbnails')
 @endsection

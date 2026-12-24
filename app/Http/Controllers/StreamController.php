@@ -8,6 +8,7 @@ use App\Models\Publication;
 use App\Models\Stream;
 use App\Models\User;
 use App\Services\TwitchService;
+use App\Services\VideoProcessor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +90,28 @@ class StreamController extends Controller
         });
 
         return back();
+    }
+
+    public function thumbnail(Clip $clip, VideoProcessor $processor): BinaryFileResponse
+    {
+        $disk = Storage::disk('local');
+        abort_if($clip->removed_at || ! $disk->exists($clip->path()), 404);
+        $path = $clip->thumbnailPath();
+
+        if (! $disk->exists($path)) {
+            // Serialize first access with retention so deleted clips cannot leave previews behind.
+            DB::transaction(function () use ($clip, $disk, $path, $processor): void {
+                Clip::whereKey($clip->id)->whereNull('removed_at')->lockForUpdate()->firstOrFail();
+                if ($disk->exists($path)) {
+                    return;
+                }
+
+                $frame = $processor->thumbnail($disk->path($clip->path()), $clip->duration);
+                abort_unless($disk->put($path . '.tmp', $frame) && $disk->move($path . '.tmp', $path), 500);
+            });
+        }
+
+        return response()->file($disk->path($path), ['Cache-Control' => 'private, no-cache', 'Content-Type' => 'image/jpeg']);
     }
 
     public function video(Clip $clip, Request $request): BinaryFileResponse

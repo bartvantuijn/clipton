@@ -40,6 +40,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/streams', [StreamController::class, 'store']);
     Route::post('/streams/{stream}/retry', [StreamController::class, 'retry']);
     Route::delete('/streams/{stream}', [StreamController::class, 'destroy']);
+    Route::get('/clips/{clip}/thumbnail', [StreamController::class, 'thumbnail']);
     Route::get('/clips/{clip}', [StreamController::class, 'video']);
     Route::view('/settings', 'settings')->name('settings');
     Route::put('/settings', [AccountController::class, 'update']);

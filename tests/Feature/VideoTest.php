@@ -48,6 +48,7 @@ class VideoTest extends TestCase
         Queue::fake();
         $disk = Storage::fake('local');
         $this->get('/clips/1')->assertRedirect('/login');
+        $this->get('/clips/1/thumbnail')->assertRedirect('/login');
         $this->actingAs(User::factory()->create());
         $this->post('/streams', ['recording' => UploadedFile::fake()->create('bad.txt')])->assertSessionHasErrors('recording');
         $this->post('/streams', [
@@ -91,7 +92,13 @@ class VideoTest extends TestCase
         $this->assertSame('complete', $stream->status);
         $clip = $stream->clips()->sole();
         $this->assertSame([6, false], (new VideoProcessor)->inspect($disk->path($clip->path())));
-        $this->get('/streams')->assertSee('Visual change');
+        $url = "/clips/{$clip->id}/thumbnail";
+        $this->get('/streams')->assertSee('Visual change')->assertSee($url);
+        $disk->assertMissing($clip->thumbnailPath());
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame([360, 640, IMAGETYPE_JPEG], array_slice(getimagesize($disk->path($clip->thumbnailPath())), 0, 3));
+        $this->mock(VideoProcessor::class)->shouldNotReceive('thumbnail');
+        $this->get($url)->assertOk();
         $this->get("/clips/{$clip->id}", ['Range' => 'bytes=0-99'])->assertStatus(206);
         $this->assertNull($stream->expires_at);
         $this->put('/settings/storage', ['retention' => ['source' => 7, 'pending' => 0, 'uploaded' => 0, 'rejected' => 0]])->assertSessionHasNoErrors();

@@ -92,13 +92,21 @@ class HistoryTest extends TestCase
             $clip->decision = $decision;
             $clip->save();
             $disk->put($clip->path(), 'clip');
+            $disk->put($clip->thumbnailPath(), 'preview');
+            if ($decision === 'rejected') {
+                $rejected = $clip;
+            }
         }
         $this->travel(32)->days();
         app(MediaRetention::class)->clean();
-        $this->assertCount(5, $disk->allFiles());
+        $this->assertCount(9, $disk->allFiles());
         $this->put('/settings/storage', ['retention' => ['source' => 0, 'pending' => 90, 'rejected' => 7, 'uploaded' => 30]])->assertSessionHasNoErrors();
         app(MediaRetention::class)->clean();
-        $this->assertCount(3, $disk->allFiles());
+        $this->assertCount(5, $disk->allFiles());
+        $disk->assertExists($clip->thumbnailPath());
+        $disk->assertMissing($rejected->thumbnailPath());
+        $this->get("/clips/{$rejected->id}/thumbnail")->assertNotFound();
+        $this->get('/queue')->assertSee("/clips/{$clip->id}/thumbnail");
         $disk->assertExists(['test.mp4', $clip->path()]);
         $this->get('/queue?rejected=1')->assertDontSee('<video', false);
         $this->assertDatabaseCount('clips', 4);

@@ -74,7 +74,7 @@
             <div class="clips">
                 @foreach($stream->clips as $clip)
                     <div>
-                        <video controls playsinline preload="none" src="/clips/{{ $clip->id }}"></video>
+                        <video controls playsinline preload="none" data-poster="/clips/{{ $clip->id }}/thumbnail" src="/clips/{{ $clip->id }}"></video>
                         <p>{{ gmdate('H:i:s', $clip->start) }} · {{ $clip->signal }}</p>
                         <p>{{ $clip->decision === 'held' ? 'Upload unconfirmed · excluded' : ucfirst($clip->decision) }} · {{ $clip->label() }}</p>
                         @if($clip->alternate)<a target="_blank" rel="noopener" href="/clips/{{ $clip->id }}?original=1">Watch original Shorts cut ↗</a>@endif
@@ -105,7 +105,10 @@
                 const response = await fetch(location.href);
                 const page = new DOMParser().parseFromString(await response.text(), 'text/html');
                 const updated = page.querySelector('#library');
-                if (updated && library.innerHTML !== updated.innerHTML) library.innerHTML = updated.innerHTML;
+                if (updated && library.innerHTML !== updated.innerHTML) {
+                    library.innerHTML = updated.innerHTML;
+                    observePreviews();
+                }
             }
         } finally {
             setTimeout(refresh, 5000);
@@ -113,4 +116,5 @@
     }
     setTimeout(refresh, 5000);
 </script>
+@include('thumbnails')
 @endsection
