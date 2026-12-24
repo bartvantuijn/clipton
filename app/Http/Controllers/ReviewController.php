@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Clip;
+use App\Services\PublishingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -25,12 +26,13 @@ class ReviewController extends Controller
         return view($after ? 'review-cards' : 'review', compact('clips', 'total'));
     }
 
-    public function queue(Request $request): View
+    public function queue(Request $request, PublishingService $publisher): View
     {
         $decision = $request->boolean('rejected') ? 'rejected' : 'approved';
 
         return view('queue', [
             'decision' => $decision,
+            'schedule' => $decision === 'approved' ? $publisher->forecast($request->user()) : [],
             'clips' => Clip::whereNull('removed_at')->with('stream')->where('decision', $decision)->orderBy('updated_at', $decision === 'approved' ? 'asc' : 'desc')->orderBy('id')->paginate(12)->withQueryString(),
         ]);
     }

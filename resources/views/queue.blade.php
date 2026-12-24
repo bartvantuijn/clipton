@@ -9,11 +9,21 @@
     <a href="/published">Published</a>
 </nav>
 @if($decision === 'approved')
-    <p>{{ config('services.youtube.uploads') && auth()->user()->auto_publish ? 'Daily at '.auth()->user()->upload_times.' · '.auth()->user()->timezone : 'Automatic uploads off' }} · <a href="/settings#youtube">Publishing settings</a></p>
+    <p>{{ auth()->user()->canUpload() && auth()->user()->auto_publish ? 'Daily at '.auth()->user()->upload_times.' · '.auth()->user()->timezone : 'Automatic uploads off' }} · <a href="/settings#youtube">Publishing settings</a></p>
+    @if($schedule)
+        <p><strong>{{ count($schedule) }} {{ Str::plural('clip', count($schedule)) }} scheduled through {{ last($schedule)->format('l, j M Y · H:i') }}</strong></p>
+    @elseif($clips->total() && auth()->user()->canUpload() && auth()->user()->auto_publish)
+        <p>Publishing paused. <a href="/published">Check uploads</a></p>
+    @endif
 @endif
 <div class="history">
     @forelse($clips as $clip)
         <article>
+            @if(isset($schedule[$clip->id]))
+                <p>Estimated upload<br><strong><time datetime="{{ $schedule[$clip->id]->toIso8601String() }}">{{ $schedule[$clip->id]->format('l, j M · H:i') }}</time></strong></p>
+            @elseif($decision === 'approved')
+                <p>Not scheduled</p>
+            @endif
             <video controls playsinline preload="none" src="/clips/{{ $clip->id }}"></video>
             <form method="post" action="/clips/{{ $clip->id }}/title">
                 @csrf @method('PATCH')
@@ -38,6 +48,6 @@
         <p>No {{ $decision }} clips yet.</p>
     @endforelse
 </div>
-@if($clips->previousPageUrl())<a href="{{ $clips->previousPageUrl() }}">Newer</a>@endif
-@if($clips->nextPageUrl())<a href="{{ $clips->nextPageUrl() }}">Older</a>@endif
+@if($clips->previousPageUrl())<a href="{{ $clips->previousPageUrl() }}">Previous</a>@endif
+@if($clips->nextPageUrl())<a href="{{ $clips->nextPageUrl() }}">Next</a>@endif
 @endsection

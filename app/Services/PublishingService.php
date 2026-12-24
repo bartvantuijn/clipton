@@ -6,6 +6,7 @@ use App\Jobs\UploadClip;
 use App\Models\Clip;
 use App\Models\Publication;
 use App\Models\User;
+use Generator;
 use Illuminate\Support\Facades\DB;
 
 class PublishingService
@@ -21,15 +22,76 @@ class PublishingService
             return;
         }
 
-        $now = now($owner->timezone);
-        // Include yesterday's final slot, and only claim a repeated DST minute once.
-        for ($offset = 0; $offset < 15; $offset++) {
-            $time = $now->copy()->subRealMinutes($offset)->startOfMinute();
-            if (in_array($time->format('H:i'), explode(',', $owner->upload_times), true)
-                && $this->reserve(null, $time->format('Y-m-d H:i'), $time->timestamp + 900)) {
+        foreach ($this->dueSlots($owner) as $time) {
+            if ($this->reserve(null, $time->format('Y-m-d H:i'), $time->timestamp + 900)) {
                 return;
             }
         }
+    }
+
+    private function dueSlots(User $owner): Generator
+    {
+        $now = now($owner->timezone)->startOfMinute();
+        $times = explode(',', $owner->upload_times);
+        for ($offset = 0; $offset < 15; $offset++) {
+            $time = $now->copy()->subRealMinutes($offset);
+            if (in_array($time->format('H:i'), $times, true)) {
+                yield $time;
+            }
+        }
+    }
+
+    private function openSlots(User $owner): Generator
+    {
+        $now = now($owner->timezone);
+        $taken = Publication::where('slot', '>=', $now->copy()->subDay()->toDateString())->pluck('slot')->flip();
+        foreach ($this->dueSlots($owner) as $time) {
+            if (! $taken->has($time->format('Y-m-d H:i'))) {
+                yield $time;
+            }
+        }
+
+        $times = explode(',', $owner->upload_times);
+        for ($day = $now->copy()->startOfDay(); ; $day->addDay()) {
+            foreach ($times as $clock) {
+                $time = $day->copy()->setTimeFromTimeString($clock);
+                // Skip missing spring minutes and slots already claimed before a clock change.
+                if ($time > $now && $time->format('H:i') === $clock && ! $taken->has($time->format('Y-m-d H:i'))) {
+                    yield $time;
+                }
+            }
+        }
+    }
+
+    private function blocked(User $owner): bool
+    {
+        return Publication::where('state', 'inspect')->where('channel', $owner->channel_stats['id'])->exists();
+    }
+
+    private function availableMoment(Clip $clip): ?string
+    {
+        $source = $clip->stream->twitch_id ? 'twitch-' . $clip->stream->twitch_id : ($clip->stream->fingerprint ?? $clip->stream->source);
+        $moment = $source . ':' . $clip->start;
+
+        return $clip->alreadyCovered() || Publication::where('moment', $moment)->exists() ? null : $moment;
+    }
+
+    public function forecast(User $owner): array
+    {
+        if (! $owner->auto_publish || ! $owner->canUpload() || ! $owner->upload_times || $this->blocked($owner)) {
+            return [];
+        }
+
+        $slots = $this->openSlots($owner);
+        $schedule = [];
+        foreach (Clip::where('decision', 'approved')->whereNull('removed_at')->with('stream')->oldest('updated_at')->orderBy('id')->get() as $clip) {
+            if ($this->availableMoment($clip)) {
+                $schedule[$clip->id] = $slots->current();
+                $slots->next();
+            }
+        }
+
+        return $schedule;
     }
 
     public function reserve(?int $clipId, ?string $slot = null, ?int $deadline = null): bool
@@ -44,16 +106,15 @@ class PublishingService
                 return false;
             }
 
-            if ($slot && Publication::where('state', 'inspect')->where('channel', $owner->channel_stats['id'])->exists()) {
+            if ($slot && $this->blocked($owner)) {
                 return false;
             }
 
             $queue = Clip::where('decision', 'approved')->when($clipId, fn ($query) => $query->whereKey($clipId))
                 ->with('stream')->oldest('updated_at')->orderBy('id')->lockForUpdate()->get();
             foreach ($queue as $clip) {
-                $source = $clip->stream->twitch_id ? 'twitch-' . $clip->stream->twitch_id : ($clip->stream->fingerprint ?? $clip->stream->source);
-                $moment = $source . ':' . $clip->start;
-                if ($clip->alreadyCovered() || Publication::where('moment', $moment)->exists()) {
+                $moment = $this->availableMoment($clip);
+                if (! $moment) {
                     continue;
                 }
 

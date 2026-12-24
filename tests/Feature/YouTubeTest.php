@@ -115,6 +115,25 @@ class YouTubeTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_queue_forecast_includes_later_pages_and_skips_used_slots(): void
+    {
+        $owner = $this->owner();
+        $owner->upload_times = '10:00,14:00,18:00,22:00';
+        $owner->save();
+        $this->travelTo('2026-12-24 21:04:00 UTC');
+        foreach (range(0, 13) as $i) {
+            $this->clip($i * 30);
+        }
+        $this->get('/queue')->assertOk()->assertSee('Thursday, 24 Dec · 22:00')->assertSee('14 clips scheduled through Monday, 28 Dec 2026 · 10:00');
+        $this->assertDatabaseCount('publications', 0);
+        app(PublishingService::class)->schedule();
+        $this->get('/queue')->assertDontSee('Thursday, 24 Dec · 22:00')->assertSee('Friday, 25 Dec · 10:00');
+        $this->get('/queue?page=2')->assertSee('Monday, 28 Dec · 10:00');
+        $owner->auto_publish = false;
+        $owner->save();
+        $this->get('/queue')->assertSee('Automatic uploads off')->assertDontSee('Estimated upload');
+    }
+
     public function test_schedule_uses_local_slots_and_claims_only_one_approved_clip(): void
     {
         $this->owner();
