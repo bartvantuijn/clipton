@@ -95,11 +95,12 @@ class VideoTest extends TestCase
         $url = "/clips/{$clip->id}/thumbnail";
         $this->get('/streams')->assertSee('Visual change')->assertSee($url);
         $disk->assertMissing($clip->thumbnailPath());
-        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'no-cache, private');
         $this->assertSame([360, 640, IMAGETYPE_JPEG], array_slice(getimagesize($disk->path($clip->thumbnailPath())), 0, 3));
         $this->mock(VideoProcessor::class)->shouldNotReceive('thumbnail');
         $this->get($url)->assertOk();
-        $this->get("/clips/{$clip->id}", ['Range' => 'bytes=0-99'])->assertStatus(206);
+        $this->get("/clips/{$clip->id}", ['Range' => 'bytes=0-99'])->assertStatus(206)->assertHeader('Cache-Control', 'no-store, private');
+        $this->get("/clips/{$clip->id}/download")->assertHeader('Cache-Control', 'no-store, private');
         $this->assertNull($stream->expires_at);
         $this->put('/settings/storage', ['retention' => ['source' => 7, 'pending' => 0, 'uploaded' => 0, 'rejected' => 0]])->assertSessionHasNoErrors();
         $this->travelTo(now()->addDays(8)->startOfHour());

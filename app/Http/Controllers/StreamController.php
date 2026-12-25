@@ -111,7 +111,7 @@ class StreamController extends Controller
             });
         }
 
-        return response()->file($disk->path($path), ['Cache-Control' => 'private, no-cache', 'Content-Type' => 'image/jpeg']);
+        return response()->file($disk->path($path), ['Cache-Control' => 'no-cache', 'Content-Type' => 'image/jpeg'])->setPrivate();
     }
 
     public function video(Clip $clip, Request $request): BinaryFileResponse
@@ -121,7 +121,7 @@ class StreamController extends Controller
         $path = Storage::disk('local')->path($original ? $clip->alternatePath() : $clip->path());
         abort_unless(is_file($path), 404);
 
-        return response()->file($path, ['Cache-Control' => 'private, no-store', 'Content-Type' => 'video/mp4']);
+        return response()->file($path, ['Cache-Control' => 'no-store', 'Content-Type' => 'video/mp4'])->setPrivate();
     }
 
     public function destroy(Stream $stream): RedirectResponse

@@ -60,6 +60,6 @@ class ReviewController extends Controller
 
     public function download(Clip $clip): BinaryFileResponse
     {
-        return response()->download(Storage::disk('local')->path($clip->path()), "clipton-{$clip->id}.mp4");
+        return response()->download(Storage::disk('local')->path($clip->path()), "clipton-{$clip->id}.mp4", ['Cache-Control' => 'no-store'])->setPrivate();
     }
 }
