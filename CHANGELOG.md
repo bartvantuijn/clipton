@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.2](https://github.com/bartvantuijn/clipton/compare/v0.1.1...v0.1.2) (2026-12-25)
+
+* Keep clip thumbnails, playback and downloads private
+* Add general improvements
+
 ## [0.1.1](https://github.com/bartvantuijn/clipton/compare/v0.1.0...v0.1.1) (2026-12-24)
 
 * Add the Functional Source License and update the roadmap and review screenshots
