@@ -4,6 +4,8 @@
 
 A self-hosted highlight editor built with [Laravel][laravel]. Turn Twitch broadcasts into vertical clips, review them on your phone and schedule approved clips for YouTube Shorts.
 
+Playing on Xbox? Go live on Twitch in a couple of taps, then spend the evening swiping through your own highlights like Reels and pick the ones Clipton uploads to YouTube.
+
 ---
 
 > Please note that **Clipton** is still under active development.
@@ -16,7 +18,7 @@ See [setup instructions][setup] for how to self-host Clipton with [Docker][docke
 
 Set your Twitch channel once to discover new public broadcasts automatically. Clipton processes recordings locally and presents vertical clips for mobile review. You can also import a recording from Streams.
 
-Optional OpenAI analysis sends three reduced frames per candidate for titles and ranking. Choose a game profile or let the model select one per moment. See [setup instructions][setup] for privacy and usage limits.
+Optional OpenAI analysis sends three reduced frames per candidate for titles and ranking. Choose a game profile or let the model select one per moment. Set a request limit per recording in Settings.
 
 Connect your own YouTube channel to upload approved clips manually or at fixed daily times. Scheduling is off by default. The queue shows the expected upload time for each clip and when your supply runs out. Track views, likes and comments after publication. See the [roadmap][roadmap] for planned improvements.
 
