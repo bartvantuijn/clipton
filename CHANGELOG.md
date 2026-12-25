@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.3](https://github.com/bartvantuijn/clipton/compare/v0.1.2...v0.1.3) (2026-12-25)
+
+* Simplify setup and explain the Xbox review workflow
+* Sort streams by broadcast time and paginate clips per recording
+* Add general improvements
+
 ## [0.1.2](https://github.com/bartvantuijn/clipton/compare/v0.1.1...v0.1.2) (2026-12-25)
 
 * Keep clip thumbnails, playback and downloads private
