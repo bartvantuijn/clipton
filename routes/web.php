@@ -37,6 +37,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/streams/{stream}/generate', [StreamController::class, 'generate']);
     Route::put('/settings/twitch', [AccountController::class, 'twitch']);
     Route::get('/streams', [StreamController::class, 'index'])->name('streams');
+    Route::get('/streams/{stream}', [StreamController::class, 'show'])->name('streams.show');
     Route::post('/streams', [StreamController::class, 'store']);
     Route::post('/streams/{stream}/retry', [StreamController::class, 'retry']);
     Route::delete('/streams/{stream}', [StreamController::class, 'destroy']);

@@ -90,11 +90,16 @@ class TwitchService
         try {
             $result = Process::timeout(7200)->run([
                 'yt-dlp', '--ignore-config', '--no-playlist', '--no-progress', '--no-part', '--force-overwrites',
-                '--match-filter', '!is_live', '--abort-on-unavailable-fragments', '--merge-output-format', 'mp4',
+                '--print', 'after_move:%(timestamp)s', '--no-simulate', '--match-filter', '!is_live', '--abort-on-unavailable-fragments', '--merge-output-format', 'mp4',
                 '-o', $temp, "https://www.twitch.tv/videos/{$stream->twitch_id}",
             ]);
             if (! $result->successful() || ! is_file($temp) || ! rename($temp, $path)) {
                 throw new RuntimeException('Twitch download unavailable.');
+            }
+            $timestamp = trim($result->output());
+            if (ctype_digit($timestamp) && (int) $timestamp > 0) {
+                $stream->broadcast_at = now()->setTimestamp((int) $timestamp);
+                $stream->save();
             }
         } finally {
             if (is_file($temp)) {

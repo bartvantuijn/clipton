@@ -74,3 +74,16 @@ input[type=checkbox] { width: auto; margin: 0 .4rem 0 0; accent-color: var(--acc
 .metrics div { padding: .8rem; background: #101113; border-radius: 12px; color: #b6b9bc; font-size: .88rem }
 .metrics strong { display: block; color: var(--accent); font-size: clamp(1.05rem,3vw,1.8rem); font-variant-numeric: tabular-nums }
 @media (max-width: 440px) { .metrics div { padding: .5rem; font-size: .75rem } .metrics { gap: .3rem } header nav { flex-wrap: wrap; font-size: .8rem } }
+.library-bar, .recording, .recording-actions, .pages { display: flex; align-items: center; gap: 1rem }
+.library-bar { justify-content: space-between; flex-wrap: wrap; margin-block: 1rem }
+.library-bar h2 { margin: 0 }
+.recording { margin: .65rem 0; padding: 1rem; border-radius: 14px }
+.recording img { display: block; border-radius: .5rem; object-fit: cover; background: #101113 }
+.recording h3, .recording p { margin: .2rem 0 }
+.recording h3 a { color: inherit }
+.recording small { color: #acb1b8; letter-spacing: .04em }
+.recording-actions { flex-wrap: wrap; gap: .25rem 1rem }
+.recording-actions a { padding-block: .35rem }
+.recording-actions a:last-child { color: #c3c6ca }
+.pages { justify-content: center; margin: 1rem 0 }
+.pages a { padding: .7rem }

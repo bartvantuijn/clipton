@@ -18,11 +18,33 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StreamController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        return view('dashboard', [
-            'streams' => Stream::with(['clips' => fn ($query) => $query->whereNull('removed_at')])->latest('id')->paginate(10),
-            'archives' => collect(auth()->user()->archives)->except(Stream::whereNotNull('twitch_id')->pluck('twitch_id')->all()),
+        $pendingOnly = $request->boolean('pending');
+        $pending = fn ($query) => $query->whereNull('removed_at')->where('decision', 'pending');
+        // Migrated clips can predate the bulk import by several weeks.
+        $streams = Stream::query()->select(['id', 'name', 'status', 'created_at', 'duration', 'broadcast_at'])
+            ->withCount(['clips as available_count' => fn ($query) => $query->whereNull('removed_at'), 'clips as pending_count' => $pending])
+            ->addSelect(['preview_id' => Clip::select('id')->whereColumn('stream_id', 'streams.id')->whereNull('removed_at')->orderBy('start')->limit(1)])
+            ->selectRaw('COALESCE(broadcast_at, (SELECT MIN(created_at) FROM clips WHERE stream_id = streams.id AND clips.created_at < streams.created_at), streams.created_at) AS sort_time')
+            ->withCasts(['sort_time' => 'datetime'])
+            ->when($pendingOnly, fn ($query) => $query->whereHas('clips', $pending))
+            ->orderByDesc('sort_time')->orderByDesc('id')->paginate(10)->withQueryString();
+
+        $archives = collect($request->user()->archives);
+        $archives = $archives->except(Stream::whereIn('twitch_id', $archives->keys())->pluck('twitch_id')->all())->reverse();
+
+        return view('dashboard', compact('streams', 'archives', 'pendingOnly'));
+    }
+
+    public function show(Stream $stream): View
+    {
+        $available = $stream->clips()->whereNull('removed_at');
+
+        return view('recording', [
+            'stream' => $stream,
+            'pending' => (clone $available)->where('decision', 'pending')->count(),
+            'clips' => $available->with('stream')->orderBy('start')->paginate(12)->withQueryString(),
         ]);
     }
 

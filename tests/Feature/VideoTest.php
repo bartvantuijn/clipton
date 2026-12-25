@@ -93,7 +93,8 @@ class VideoTest extends TestCase
         $clip = $stream->clips()->sole();
         $this->assertSame([6, false], (new VideoProcessor)->inspect($disk->path($clip->path())));
         $url = "/clips/{$clip->id}/thumbnail";
-        $this->get('/streams')->assertSee('Visual change')->assertSee($url);
+        $this->get('/streams')->assertSee($url)->assertDontSee('<video', false);
+        $this->get("/streams/{$stream->id}")->assertSee('Visual change')->assertSee($url);
         $disk->assertMissing($clip->thumbnailPath());
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'no-cache, private');
         $this->assertSame([360, 640, IMAGETYPE_JPEG], array_slice(getimagesize($disk->path($clip->thumbnailPath())), 0, 3));

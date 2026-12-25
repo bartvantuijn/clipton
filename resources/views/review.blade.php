@@ -2,6 +2,13 @@
 @section('title', 'Review')
 @section('body', $clips->isEmpty() ? '' : 'reviewing')
 @section('content')
+@php
+    $details = request()->integer('details') && request()->integer('stream');
+    $returnLabel = $details ? 'Clips' : 'Streams';
+    $returnUrl = $details
+        ? route('streams.show', ['stream' => request()->integer('stream'), 'page' => request()->integer('details'), ...request()->only('from', 'pending')])
+        : route('streams', ['page' => max(1, request()->integer('from')), 'pending' => (int) request()->boolean('pending')]);
+@endphp
 @if($clips->isEmpty())
     <small>Review</small>
     <h1>Welcome, {{ auth()->user()->name }}</h1>
@@ -27,7 +34,7 @@
     @vite('resources/js/review.js')
     @include('review-cards')
     <div class="review-top">
-        <a href="/streams">‹ Streams</a>
+        <a href="{{ $returnUrl }}">‹ {{ $returnLabel }}</a>
         <span id="counter">1 / {{ $total }}</span>
         <a href="/statistics">Stats</a>
         <a href="/queue">Queue</a>
@@ -43,7 +50,11 @@
     </div>
     <div id="done" hidden>
         <h2>You're all caught up</h2>
-        <a href="/">Back to dashboard</a>
+        @if(request()->integer('stream'))
+            <a href="{{ $returnUrl }}">Back to {{ $returnLabel }}</a> · <a href="/">Review all streams</a>
+        @else
+            <a href="/queue">View queue →</a>
+        @endif
     </div>
     <dialog id="editor">
         <form>

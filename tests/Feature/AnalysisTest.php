@@ -120,7 +120,7 @@ class AnalysisTest extends TestCase
         $clip = $stream->clips()->sole();
         $this->assertSame(5, $clip->score);
         $this->get('/')->assertSee('Redding op de doellijn')->assertSee('AI 5/5');
-        $this->get('/streams')->assertSee('Bal gekeerd');
+        $this->get("/streams/{$stream->id}")->assertSee('Bal gekeerd');
         $this->patchJson("/clips/{$clip->id}/title", ['title' => 'Manual title'])->assertNoContent();
         $stream->update(['status' => 'queued']);
         ProcessStream::dispatchSync($stream->id);

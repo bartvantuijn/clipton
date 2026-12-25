@@ -11,7 +11,7 @@ class Stream extends Model
 
     protected function casts(): array
     {
-        return ['analysis' => 'array', 'expires_at' => 'datetime'];
+        return ['broadcast_at' => 'datetime', 'analysis' => 'array', 'expires_at' => 'datetime'];
     }
 
     public function clips(): HasMany

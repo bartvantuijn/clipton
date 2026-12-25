@@ -13,7 +13,7 @@
     @auth
         <nav>
             <a href="/" @if(request()->routeIs('dashboard')) aria-current="page" @endif>Review</a>
-            <a href="/streams" @if(request()->routeIs('streams')) aria-current="page" @endif>Streams</a>
+            <a href="/streams" @if(request()->routeIs('streams', 'streams.show')) aria-current="page" @endif>Streams</a>
             <a href="/queue" @if(request()->routeIs('queue')) aria-current="page" @endif>Queue</a>
             <a href="/statistics" @if(request()->routeIs('statistics')) aria-current="page" @endif>Stats</a>
             <a href="/settings" @if(request()->routeIs('settings')) aria-current="page" @endif>Settings</a>

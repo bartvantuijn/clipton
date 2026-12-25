@@ -16,6 +16,37 @@ class ReviewTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_stream_library_orders_broadcasts_and_limits_players(): void
+    {
+        $this->actingAs(User::factory()->create(['timezone' => 'Europe/Amsterdam']));
+        $this->travelTo('2026-12-24 20:00 UTC');
+        $create = fn ($name) => Stream::create(['source' => $name . '.mp4', 'name' => $name, 'length' => 20, 'limit' => 40, 'spacing' => 90, 'status' => 'complete']);
+        $recent = $create('Recent broadcast');
+        $recent->broadcast_at = now()->subHour();
+        $recent->save();
+        foreach (range(0, 39) as $i) {
+            $recent->clips()->create(['start' => $i * 90, 'duration' => 20, 'signal' => 'Audio']);
+        }
+        $old = $create('Late import');
+        $old->broadcast_at = now()->subDays(7);
+        $old->save();
+        $legacy = $create('Migrated stream');
+        $clip = $legacy->clips()->create(['start' => 10, 'duration' => 20, 'signal' => 'Audio']);
+        $clip->created_at = now()->subDays(3);
+        $clip->save();
+
+        $this->get('/streams')->assertOk()->assertSeeInOrder(['Recent broadcast', 'Migrated stream', 'Late import'])
+            ->assertSee('24 Dec 2026 · 20:00')->assertSee('Estimated')->assertDontSee('<video', false)->assertSee('Review 40');
+        $this->get('/streams?pending=1')->assertOk()->assertDontSee('Late import');
+        $this->get("/streams/{$recent->id}")->assertOk()->assertViewHas('clips', fn ($clips) => $clips->count() === 12 && $clips->total() === 40);
+        $this->get("/streams/{$recent->id}?page=4")->assertViewHas('clips', fn ($clips) => $clips->count() === 4);
+        foreach (range(1, 98) as $i) {
+            $create("Local $i");
+        }
+        $this->get('/streams')->assertOk()->assertViewHas('streams', fn ($streams) => $streams->count() === 10 && $streams->lastPage() === 11 && ! $streams->first()->relationLoaded('clips'));
+        $this->get('/streams?page=11')->assertSee('Late import');
+    }
+
     public function test_review_continues_after_decisions_without_skipping_clips(): void
     {
         $this->actingAs(User::factory()->create());
