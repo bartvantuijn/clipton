@@ -87,3 +87,18 @@ input[type=checkbox] { width: auto; margin: 0 .4rem 0 0; accent-color: var(--acc
 .recording-actions a:last-child { color: #c3c6ca }
 .pages { justify-content: center; margin: 1rem 0 }
 .pages a { padding: .7rem }
+.review-top { flex-wrap: wrap }
+.review-options { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .4rem; font-size: .8rem }
+.review-options a { padding: .5rem .65rem; background: #101113dc; border-radius: 2rem }
+.review-options [aria-current=true] { background: var(--accent); color: #141810; text-shadow: none }
+.review-options a:last-child { white-space: nowrap }
+.trim { float: right; width: auto; margin: -.55rem 0 0 .4rem; padding: .6rem .8rem; border-radius: 2rem; background: #242629ee; color: white }
+#trimmer { width: min(96vw, 430px); max-height: 96dvh; padding: .9rem; overscroll-behavior: contain }
+#trim-preview { height: min(44dvh, 410px); width: auto; max-width: 100%; margin: .4rem auto .7rem; object-fit: contain }
+.trim-row { display: flex; align-items: center; gap: .55rem; justify-content: space-between; min-height: 50px }
+.trim-row button { width: auto; margin: 0; min-width: 44px; min-height: 44px; padding: .45rem .65rem; background: #303337; color: white }
+.trim-row label { margin: 0; flex: 0 0 3rem; font-size: .8rem; color: #bbb }
+.trim-row output { color: var(--accent); font-variant-numeric: tabular-nums; display: block }
+.trim-row input { min-width: 0; margin: 0; height: 44px; padding: 0; accent-color: var(--accent) }
+#trim-save { margin-top: .5rem }
+#trim-status { margin: 0; text-align: center }

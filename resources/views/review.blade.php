@@ -11,6 +11,7 @@
 @endphp
 @if($clips->isEmpty())
     <small>Review</small>
+    <p><a href="/queue">{{ $coverage }}</a></p>
     <h1>Welcome, {{ auth()->user()->name }}</h1>
     <section>
         <img src="/images/logo.svg" width="56" alt="">
@@ -38,6 +39,10 @@
         <span id="counter">1 / {{ $total }}</span>
         <a href="/statistics">Stats</a>
         <a href="/queue">Queue</a>
+        <div class="review-options">
+            <a href="/queue" id="coverage">{{ $coverage }}</a>
+            <a href="{{ request()->fullUrlWithQuery(['order' => $ranked ? 'default' : 'ai']) }}" aria-label="Show highest AI scores first" aria-current="{{ $ranked ? 'true' : 'false' }}">{{ $ranked ? '✓ ' : '' }}AI first</a>
+        </div>
     </div>
     <div class="review-bottom">
         <div id="notice" aria-live="polite">Swipe up to skip · Tap to pause</div>
@@ -56,6 +61,7 @@
             <a href="/queue">View queue →</a>
         @endif
     </div>
+    @include('trim')
     <dialog id="editor">
         <form>
             <label>Clip title<input name="title" required maxlength="100"></label>

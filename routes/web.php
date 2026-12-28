@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\IntegrationController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\StreamController;
+use App\Http\Controllers\TrimController;
 use App\Http\Controllers\YouTubeController;
 use Illuminate\Support\Facades\Route;
 
@@ -27,6 +28,8 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/publications/{publication}/inspect', 'inspect');
         Route::post('/publications/{publication}/retry', 'retry');
     });
+    Route::patch('/clips/{clip}/trim', TrimController::class);
+    Route::get('/coverage', [ReviewController::class, 'coverage']);
     Route::get('/queue', [ReviewController::class, 'queue'])->name('queue');
     Route::patch('/clips/{clip}/decision', [ReviewController::class, 'decide']);
     Route::patch('/clips/{clip}/title', [ReviewController::class, 'title']);

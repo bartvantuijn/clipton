@@ -67,6 +67,42 @@ class VideoTest extends TestCase
         $disk->assertMissing($stream->source);
     }
 
+    public function test_trim_preserves_audio_and_original_and_only_changes_pending_clips(): void
+    {
+        $disk = Storage::fake('local');
+        $stream = Stream::create(['source' => 'demo.mp4', 'name' => 'Demo', 'length' => 6, 'limit' => 2, 'spacing' => 20]);
+        $clip = $stream->clips()->create(['start' => 50, 'duration' => 6, 'signal' => 'Audio']);
+        $url = "/clips/{$clip->id}";
+        $disk->makeDirectory("clips/{$stream->id}");
+        $disk->put($clip->thumbnailPath(), 'old');
+        (new Process(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=180x320:d=6',
+            '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '6', '-c:v', 'libx264', '-c:a', 'aac', $disk->path($clip->path())]))->mustRun();
+        $original = $disk->get($clip->path());
+        $cut = ['start' => 1, 'end' => 4];
+        $this->patchJson($url . '/trim', $cut)->assertUnauthorized();
+        $this->actingAs(User::factory()->create());
+        foreach ([[-1, 3], [2, 2], [0, 7], [2, 1]] as [$start, $end]) {
+            $this->patchJson($url . '/trim', compact('start', 'end'))->assertUnprocessable();
+        }
+        $this->patchJson($url . '/trim', $cut)->assertNoContent();
+        $clip->refresh();
+        $path = $clip->path();
+        $this->assertSame(50, $clip->start);
+        $this->assertSame(3, $clip->playLength());
+        $this->assertSame([3, true], (new VideoProcessor)->inspect($disk->path($path)));
+        $disk->assertMissing($clip->thumbnailPath());
+        $this->assertSame($original, $disk->get($clip->uncutPath()));
+        $this->assertSame($disk->path($path), $this->get($url . '/download')->baseResponse->getFile()->getPathname());
+        $this->assertSame($disk->path($clip->uncutPath()), $this->get($url . '?uncut=1')->baseResponse->getFile()->getPathname());
+        $this->get('/')->assertSee('Trimmed')->assertSee('3s');
+        $this->patchJson($url . '/trim', ['start' => 0, 'end' => 6])->assertNoContent();
+        $disk->assertMissing($path);
+        $this->assertSame($original, $disk->get($clip->refresh()->path()));
+        $clip->decision = 'approved';
+        $clip->save();
+        $this->patchJson($url . '/trim', $cut)->assertConflict();
+    }
+
     public function test_silent_video_is_rendered_and_playable(): void
     {
         if ((new Process(['ffmpeg', '-version']))->run() !== 0) {

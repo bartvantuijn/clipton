@@ -20,7 +20,9 @@ Set your Twitch channel once to discover new public broadcasts automatically. Cl
 
 Optional OpenAI analysis sends three reduced frames per candidate for titles and ranking. Choose a game profile or let the model select one per moment. Set a request limit per recording in Settings.
 
-Connect your own YouTube channel to upload approved clips manually or at fixed daily times. Scheduling is off by default. The queue shows the expected upload time for each clip and when your supply runs out. Track views, likes and comments after publication. See the [roadmap][roadmap] for planned improvements.
+Use **AI first** to review the highest scores first. Tap **Trim** to adjust the start and end by the second, preview the result and save. **Reset** and **Save clip** restore the original during review.
+
+Connect your own YouTube channel to upload approved clips manually or at fixed daily times. Scheduling is off by default. The queue shows the expected upload time for each clip and the review feed shows how long your supply will last. Track views, likes and comments after publication. See the [roadmap][roadmap] for planned improvements.
 
 ---
 

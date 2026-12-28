@@ -76,6 +76,20 @@ class PublishingService
         return $clip->alreadyCovered() || Publication::where('moment', $moment)->exists() ? null : $moment;
     }
 
+    public function coverage(User $owner): string
+    {
+        if (! $owner->auto_publish || ! $owner->canUpload()) {
+            return 'Auto uploads off';
+        }
+
+        $schedule = $this->forecast($owner);
+        if (! $schedule) {
+            return $this->blocked($owner) ? 'Uploads paused' : 'No uploads scheduled';
+        }
+
+        return count($schedule) . ' scheduled · through ' . last($schedule)->format('D j M, H:i');
+    }
+
     public function forecast(User $owner): array
     {
         if (! $owner->auto_publish || ! $owner->canUpload() || ! $owner->upload_times || $this->blocked($owner)) {

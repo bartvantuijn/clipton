@@ -1,6 +1,11 @@
+import { setupTrim } from './trim';
+
 const find = selector => document.querySelector(selector);
 const feed = find('#feed');
 const editor = find('#editor');
+const trimmer = find('#trimmer');
+const editing = () => editor.open || trimmer.open;
+const openTrim = setupTrim(trimmer, save, () => play(active));
 const notice = find('#notice');
 const undo = find('#undo');
 const sound = find('#sound');
@@ -20,6 +25,7 @@ async function loadMore() {
     loading = true;
     const url = new URL(location.href);
     url.searchParams.set('after', feed.dataset.next);
+    if (url.searchParams.get('order') === 'ai') url.searchParams.set('score', feed.dataset.score);
     try {
         const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
         if (!response.ok) throw new Error();
@@ -28,6 +34,7 @@ async function loadMore() {
         const batch = template.content.querySelector('#feed');
         if (!batch) throw new Error();
         feed.dataset.next = batch.dataset.next;
+        feed.dataset.score = batch.dataset.score;
         const incoming = [...batch.children];
         incoming.forEach(bindCard);
         feed.append(...incoming);
@@ -45,6 +52,19 @@ async function loadMore() {
     }
 }
 
+let coverageRequest = 0;
+async function refreshCoverage() {
+    const request = ++coverageRequest;
+    try {
+        const response = await fetch('/coverage', { cache: 'no-store' });
+        if (!response.ok || response.redirected) throw new Error();
+        const text = await response.text();
+        if (request === coverageRequest) find('#coverage').textContent = text;
+    } catch {
+        if (request === coverageRequest) find('#coverage').textContent = 'View schedule →';
+    }
+}
+
 function update() {
     find('#done').hidden = !!active || !!feed.dataset.next;
     find('#counter').textContent = active ? (cards().indexOf(active) + 1) + ' / ' + total : (feed.dataset.next ? 'Loading…' : '');
@@ -54,12 +74,12 @@ function update() {
 }
 
 function play(card) {
-    if (!card || document.hidden || editor.open) return;
+    if (!card || document.hidden || editing()) return;
     const player = video(card);
     player.muted = muted;
     const attempt = ++playAttempt;
     player.play().catch(error => {
-        if (attempt !== playAttempt || card !== active || document.hidden || editor.open || error.name === 'AbortError') return;
+        if (attempt !== playAttempt || card !== active || document.hidden || editing() || error.name === 'AbortError') return;
         notice.textContent = 'Tap to play';
     });
 }
@@ -107,7 +127,7 @@ function show(card) {
 }
 
 feed.addEventListener('scroll', () => {
-    if (busy || !feed.clientHeight) return;
+    if (busy || editing() || !feed.clientHeight) return;
     const current = feed.children[Math.round(feed.scrollTop / feed.clientHeight)];
     if (current && current !== active) activate(current);
 }, { passive: true });
@@ -129,7 +149,7 @@ function reset(card) {
 }
 
 async function decide(decision) {
-    if (busy || !active || editor.open) return;
+    if (busy || !active || editing()) return;
     const card = active;
 
     busy = true;
@@ -143,6 +163,7 @@ async function decide(decision) {
         await Promise.all([save(card, 'decision', { from: 'pending', decision }), new Promise(resolve => setTimeout(resolve, reduced ? 0 : 180))]);
         last = { card, decision, index: cards().indexOf(card) };
         const next = card.nextElementSibling || card.previousElementSibling;
+        if (decision === 'approved') refreshCoverage();
         total--;
         card.remove();
         reset(card);
@@ -166,6 +187,7 @@ undo.onclick = async () => {
     const { card, decision, index } = last;
     try {
         await save(card, 'decision', { from: decision, decision: 'pending' });
+        if (decision === 'approved') refreshCoverage();
         total++;
         feed.insertBefore(card, feed.children[index] || null);
         last = null;
@@ -196,6 +218,11 @@ function toggle() {
 function bindCard(card) {
     const player = video(card);
     player.ontimeupdate = () => player.parentElement.querySelector('progress').value = player.currentTime / player.duration || 0;
+    card.querySelector('.trim')?.addEventListener('click', () => {
+        if (busy || card !== active) return;
+        video(card).pause();
+        openTrim(card, muted);
+    });
     card.querySelector('.edit').onclick = () => {
         if (busy || card !== active) return;
         video(card).pause();
@@ -260,12 +287,13 @@ editor.querySelector('form').onsubmit = async event => {
 };
 
 document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshCoverage();
     if (!active) return;
     if (document.hidden) video(active).pause();
     else play(active);
 });
 document.addEventListener('keydown', event => {
-    if (editor.open || busy || !active || event.repeat) return;
+    if (editing() || busy || !active || event.repeat) return;
     if (event.key === 'ArrowRight') decide('approved');
     if (event.key === 'ArrowLeft') decide('rejected');
     if (event.code === 'Space' && !event.target.closest('button,a')) {

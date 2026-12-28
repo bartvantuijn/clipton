@@ -42,7 +42,22 @@ class Clip extends Model
         return "clips/{$this->stream_id}/{$this->start}.original.mp4";
     }
 
+    // Keep source bounds stable for duplicate detection and highlight reanalysis.
+    public function playLength(): int
+    {
+        return $this->duration - $this->trim_start - $this->trim_end;
+    }
+
     public function path(): string
+    {
+        if (! $this->trim_start && ! $this->trim_end) {
+            return $this->uncutPath();
+        }
+
+        return "clips/{$this->stream_id}/{$this->start}.cut-{$this->trim_start}-{$this->trim_end}.mp4";
+    }
+
+    public function uncutPath(): string
     {
         return "clips/{$this->stream_id}/{$this->start}.mp4";
     }

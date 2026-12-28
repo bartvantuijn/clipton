@@ -115,6 +115,19 @@ class YouTubeTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_review_coverage_follows_approval_and_undo(): void
+    {
+        $this->get('/coverage')->assertRedirect('/login');
+        $this->owner();
+        $this->travelTo('2026-12-24 10:00:00 UTC');
+        $clip = $this->clip();
+        $this->get('/')->assertSee('1 scheduled · through Thu 24 Dec, 12:00');
+        $this->get('/coverage')->assertSee('1 scheduled · through Thu 24 Dec, 12:00');
+        $this->patchJson("/clips/{$clip->id}/decision", ['from' => 'approved', 'decision' => 'pending'])->assertNoContent();
+        $this->get('/coverage')->assertSee('No uploads scheduled');
+        $this->assertDatabaseCount('publications', 0);
+    }
+
     public function test_queue_forecast_includes_later_pages_and_skips_used_slots(): void
     {
         $owner = $this->owner();

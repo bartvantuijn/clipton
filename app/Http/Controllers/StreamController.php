@@ -123,12 +123,12 @@ class StreamController extends Controller
         if (! $disk->exists($path)) {
             // Serialize first access with retention so deleted clips cannot leave previews behind.
             DB::transaction(function () use ($clip, $disk, $path, $processor): void {
-                Clip::whereKey($clip->id)->whereNull('removed_at')->lockForUpdate()->firstOrFail();
+                $clip = Clip::whereKey($clip->id)->whereNull('removed_at')->lockForUpdate()->firstOrFail();
                 if ($disk->exists($path)) {
                     return;
                 }
 
-                $frame = $processor->thumbnail($disk->path($clip->path()), $clip->duration);
+                $frame = $processor->thumbnail($disk->path($clip->path()), $clip->playLength());
                 abort_unless($disk->put($path . '.tmp', $frame) && $disk->move($path . '.tmp', $path), 500);
             });
         }
@@ -140,7 +140,7 @@ class StreamController extends Controller
     {
         $original = $request->boolean('original');
         abort_if($original && ! $clip->alternate, 404);
-        $path = Storage::disk('local')->path($original ? $clip->alternatePath() : $clip->path());
+        $path = Storage::disk('local')->path($original ? $clip->alternatePath() : ($request->boolean('uncut') ? $clip->uncutPath() : $clip->path()));
         abort_unless(is_file($path), 404);
 
         return response()->file($path, ['Cache-Control' => 'no-store', 'Content-Type' => 'video/mp4'])->setPrivate();

@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReviewController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, PublishingService $publisher): View
     {
         $pending = Clip::whereNull('removed_at')->where('decision', 'pending')
             ->when($request->integer('stream'), fn ($query, $stream) => $query->where('stream_id', $stream));
@@ -21,9 +21,26 @@ class ReviewController extends Controller
         $total = $after ? null : $pending->count();
 
         // Decisions remove rows from the feed, so an offset would skip clips.
-        $clips = $pending->with('stream')->where('id', '>', $after)->orderBy('id')->simplePaginate(30, page: 1);
+        $ranked = $request->query('order') === 'ai';
+        if ($ranked) {
+            $pending->orderByRaw('COALESCE(score, 0) DESC');
+            if ($after) {
+                $score = $request->integer('score');
+                $pending->where(fn ($query) => $query->whereRaw('COALESCE(score, 0) < ?', [$score])
+                    ->orWhere(fn ($tie) => $tie->whereRaw('COALESCE(score, 0) = ?', [$score])->where('id', '>', $after)));
+            }
+        } else {
+            $pending->where('id', '>', $after);
+        }
+        $clips = $pending->with('stream')->orderBy('id')->simplePaginate(30, page: 1);
+        $coverage = $after ? null : $publisher->coverage($request->user());
 
-        return view($after ? 'review-cards' : 'review', compact('clips', 'total'));
+        return view($after ? 'review-cards' : 'review', compact('clips', 'total', 'ranked', 'coverage'));
+    }
+
+    public function coverage(Request $request, PublishingService $publisher): Response
+    {
+        return response($publisher->coverage($request->user()), 200, ['Content-Type' => 'text/plain', 'Cache-Control' => 'no-store']);
     }
 
     public function queue(Request $request, PublishingService $publisher): View

@@ -47,6 +47,21 @@ class ReviewTest extends TestCase
         $this->get('/streams?page=11')->assertSee('Late import');
     }
 
+    public function test_ai_first_uses_score_and_id_across_batches_and_keeps_unrated_clips(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $stream = Stream::create(['source' => 'test.mp4', 'name' => 'Demo', 'length' => 20, 'limit' => 40, 'spacing' => 90]);
+        $ids = [];
+        foreach ([null, 1, ...array_fill(0, 31, 4), 5] as $i => $score) {
+            $ids[] = $stream->clips()->create(['signal' => 'Motion', 'start' => 20 * $i, 'duration' => 20, 'score' => $score, 'profile' => 'general'])->id;
+        }
+        $this->get('/')->assertViewHas('clips', fn ($clips) => $clips->first()->id === $ids[0]);
+        $this->get('/?order=ai')->assertSee('1 / 34')->assertViewHas('clips', fn ($clips) => $clips->first()->id === $ids[33] && $clips->last()->id === $ids[30]);
+        $this->patchJson("/clips/{$ids[30]}/decision", ['from' => 'pending', 'decision' => 'rejected'])->assertNoContent();
+        $this->get("/?order=ai&score=4&after={$ids[30]}&stream={$stream->id}")
+            ->assertViewHas('clips', fn ($clips) => $clips->pluck('id')->all() === [$ids[31], $ids[32], $ids[1], $ids[0]]);
+    }
+
     public function test_review_continues_after_decisions_without_skipping_clips(): void
     {
         $this->actingAs(User::factory()->create());

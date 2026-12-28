@@ -76,6 +76,15 @@ class VideoProcessor
         return $frame;
     }
 
+    public function trim(string $source, string $target, int $start, int $duration): void
+    {
+        (new Process(['ffmpeg', '-v', 'error', '-ss', (string) $start, ...self::INPUT, '-i', $source,
+            '-t', (string) $duration, '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast',
+            '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', $target]))
+            ->setTimeout(180)->mustRun();
+        $this->inspect($target);
+    }
+
     public function render(string $path, string $target, int $start, int $duration): void
     {
         // Keep the entire frame in view over a low-resolution blurred background.

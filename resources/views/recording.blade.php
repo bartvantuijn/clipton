@@ -42,7 +42,7 @@
             @foreach($clips as $clip)
                 <div>
                     <video controls playsinline preload="none" data-poster="/clips/{{ $clip->id }}/thumbnail" src="/clips/{{ $clip->id }}"></video>
-                    <p>{{ gmdate('H:i:s', $clip->start) }} · {{ $clip->signal }}</p>
+                    <p>{{ gmdate('H:i:s', $clip->start + $clip->trim_start) }} · {{ $clip->signal }}</p>
                     <p>{{ $clip->decision === 'held' ? 'Upload unconfirmed · excluded' : ucfirst($clip->decision) }} · {{ $clip->label() }}</p>
                     @if($clip->alternate)<a target="_blank" rel="noopener" href="/clips/{{ $clip->id }}?original=1">Watch original Shorts cut ↗</a>@endif
                     @if($clip->score)<p>{{ $clip->score }}/5 · {{ $clip->reason }}</p>@endif
